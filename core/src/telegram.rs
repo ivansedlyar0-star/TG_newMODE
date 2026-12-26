@@ -396,8 +396,8 @@ pub async fn run_engine(
                 state.pool_task = Some(pool_task);
                 state.client = Some(client.clone());
 
-                match client.is_authorized().await {
-                    Ok(true) => {
+                match tokio::time::timeout(std::time::Duration::from_secs(15), client.is_authorized()).await {
+                    Ok(Ok(true)) => {
                         emit_ready_and_start_updates(
                             &client,
                             &mut state,
@@ -407,26 +407,39 @@ pub async fn run_engine(
                         )
                         .await;
                     }
-                    Ok(false) => {
+                    Ok(Ok(false)) => {
                         pending_updates_rx = Some(updates_rx);
                         emit_opt(
                             &sink,
                             Event::AuthState {
                                 state: "need_phone".into(),
-                                message: "Введите номер телефона или войдите по QR-коду".into(),
+                                message: "Введи номер телефона или войди по QR".into(),
                                 me: None,
                                 hint: None,
                                 qr_url: None,
                             },
                         );
                     }
-                    Err(e) => {
+                    Ok(Err(e)) => {
                         pending_updates_rx = Some(updates_rx);
                         emit_opt(
                             &sink,
                             Event::AuthState {
                                 state: "error".into(),
-                                message: format!("Не удалось подключиться к Telegram: {e}"),
+                                message: format!("Ошибка подключения к Telegram: {e}"),
+                                me: None,
+                                hint: None,
+                                qr_url: None,
+                            },
+                        );
+                    }
+                    Err(_) => {
+                        pending_updates_rx = Some(updates_rx);
+                        emit_opt(
+                            &sink,
+                            Event::AuthState {
+                                state: "error".into(),
+                                message: "Telegram MTProto не ответил за 15 сек. Проверь VPN или сеть".into(),
                                 me: None,
                                 hint: None,
                                 qr_url: None,
@@ -447,25 +460,40 @@ pub async fn run_engine(
                     );
                     continue;
                 };
-                match client.request_login_code(phone.trim(), &state.api_hash).await {
-                    Ok(token) => {
+                match tokio::time::timeout(
+                    std::time::Duration::from_secs(15),
+                    client.request_login_code(phone.trim(), &state.api_hash),
+                )
+                .await
+                {
+                    Ok(Ok(token)) => {
                         state.login_token = Some(token);
                         emit_opt(
                             &sink,
                             Event::AuthState {
                                 state: "need_code".into(),
-                                message: "Код отправлен в Telegram / SMS".into(),
+                                message: "Код отправлен в чат Telegram".into(),
                                 me: None,
                                 hint: None,
                                 qr_url: None,
                             },
                         );
                     }
-                    Err(e) => emit_opt(
+                    Ok(Err(e)) => emit_opt(
                         &sink,
                         Event::AuthState {
                             state: "need_phone".into(),
                             message: format!("Ошибка отправки кода: {e}"),
+                            me: None,
+                            hint: None,
+                            qr_url: None,
+                        },
+                    ),
+                    Err(_) => emit_opt(
+                        &sink,
+                        Event::AuthState {
+                            state: "need_phone".into(),
+                            message: "Запрос кода превысил 15 сек. Повтори или войди по QR".into(),
                             me: None,
                             hint: None,
                             qr_url: None,

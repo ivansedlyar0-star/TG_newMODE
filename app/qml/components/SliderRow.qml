@@ -13,24 +13,26 @@ Item {
     signal moved(real newValue)
 
     width: parent ? parent.width : 300
-    height: 46
+    height: 44
 
     Row {
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
+        spacing: 8
         Text {
             text: root.label
-            color: theme.textPrimary
+            color: "#a1a1a6"
             font.family: theme.fontFamily
             font.pixelSize: 12
-            width: parent.width - valText.implicitWidth
+            font.weight: Font.Normal
+            width: parent.width - valText.implicitWidth - 8
             elide: Text.ElideRight
         }
         Text {
             id: valText
             text: (root.decimals === 0 ? Math.round(slider.value) : slider.value.toFixed(root.decimals)) + root.suffix
-            color: theme.accentColor
+            color: "#ededed"
             font.family: "monospace"
             font.pixelSize: 12
         }
@@ -41,7 +43,7 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        height: 22
+        height: 20
         from: root.from
         to: root.to
         stepSize: root.stepSize
@@ -52,22 +54,24 @@ Item {
             x: slider.leftPadding
             y: slider.topPadding + slider.availableHeight / 2 - height / 2
             width: slider.availableWidth
-            height: 4
-            radius: 2
-            color: theme.colorWithAlpha("#FFFFFF", 0.18)
+            height: 2
+            radius: 1
+            color: Qt.rgba(1, 1, 1, 0.14)
             Rectangle {
                 width: slider.visualPosition * parent.width
                 height: parent.height
-                radius: 2
-                color: theme.accentColor
+                radius: 1
+                color: "#ededed"
             }
         }
         handle: Rectangle {
             x: slider.leftPadding + slider.visualPosition * (slider.availableWidth - width)
             y: slider.topPadding + slider.availableHeight / 2 - height / 2
-            width: 14; height: 14; radius: 7
-            color: slider.pressed ? "#FFFFFF" : theme.accentColor
-            border.color: "#FFFFFF"
+            width: 12
+            height: 12
+            radius: 6
+            color: slider.pressed ? "#ffffff" : "#ededed"
+            border.color: "#141415"
             border.width: 1.5
         }
     }

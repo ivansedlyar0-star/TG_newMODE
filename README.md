@@ -70,3 +70,7 @@ python3 tests/bench_compare.py
 ## Мобильная версия
 
 Подробный план пересборки под Android / iOS описан в [`scripts/build_android_plan.md`](scripts/build_android_plan.md).
+
+## Дизайн
+
+Интерфейс переработан по принципам [unslop](https://github.com/heydamir/unslop) (Damir Sokolovsky, `@heydamir`, CC BY 4.0): сетка 4px, спокойный графит в хроме, вложенные радиусы, единый монохромный набор векторных иконок `Icon.qml` и акцент на пользовательских обоях, карточке профиля и барабане чатов.

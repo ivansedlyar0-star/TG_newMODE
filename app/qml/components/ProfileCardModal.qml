@@ -1,16 +1,9 @@
 import QtQuick
 import QtQuick.Effects
 
-// Hero feature from Reference 1 (bottom mockup: floating glassmorphic profile card!):
-// - Custom static OR animated GIF/MP4/WebM profile banner
-// - Overlapping circular avatar + animated ring
-// - Top-right gear button -> opens Customization & Settings
-// - Custom NON-BLUE profile body background (color, gradient, or image + opacity + blur!)
-// - Display name + custom status emoji next to name
-// - Music / now-playing pill ("deftones-sl.." with spinning vinyl icon!)
-// - Custom badge / balance pill ("баланс:7.4 gram"!)
-// - Styled bio text (custom font + color!)
-// - Live cross-user custom sync: shows ANY other mod user's exact profile card + "Apply their chat theme" button!
+// Floating profile card (Moment 2 from unslop direction):
+// Full-bleed static/animated banner, custom non-blue body background, overlapping avatar,
+// quiet matte track chip (disc icon) + custom badge chip, calm typography, zero bounce/glow.
 Item {
     id: root
     property bool open: false
@@ -24,7 +17,6 @@ Item {
     readonly property var synced: isSelf ? ({}) : syncClient.getCachedProfile(uid)
     readonly property bool hasSynced: !isSelf && syncClient.hasProfile(uid)
 
-    // Resolved visual properties (self reads ThemeEngine live; friend reads synced server profile!)
     readonly property string bannerRaw: isSelf ? theme.myBannerUrl : (hasSynced ? (synced.banner_url || "") : "")
     readonly property string bannerUrl: syncClient.resolveMediaUrl(bannerRaw)
     readonly property bool bannerAnim: isSelf ? theme.myBannerIsAnimated : Boolean(synced.banner_is_animated)
@@ -32,51 +24,45 @@ Item {
 
     readonly property string bodyBgRaw: isSelf ? theme.myProfileBgUrl : (hasSynced ? (synced.profile_bg_url || "") : "")
     readonly property string bodyBgUrl: syncClient.resolveMediaUrl(bodyBgRaw)
-    readonly property string bodyColor1: isSelf ? theme.myProfileBgColor : (hasSynced && synced.profile_bg_color ? synced.profile_bg_color : "#3D445C")
-    readonly property string bodyColor2: isSelf ? theme.myProfileBgGradientEnd : (hasSynced && synced.profile_bg_gradient_end ? synced.profile_bg_gradient_end : "#262C3D")
-    readonly property real bodyOpacity: isSelf ? theme.myProfileBgOpacity : (hasSynced && synced.profile_bg_opacity !== undefined ? synced.profile_bg_opacity : 0.78)
-    readonly property string nameColor: isSelf ? theme.myNameColor : (hasSynced && synced.name_color ? synced.name_color : "#FFFFFF")
+    readonly property string bodyColor1: isSelf ? theme.myProfileBgColor : (hasSynced && synced.profile_bg_color ? synced.profile_bg_color : "#1c1c1f")
+    readonly property string bodyColor2: isSelf ? theme.myProfileBgGradientEnd : (hasSynced && synced.profile_bg_gradient_end ? synced.profile_bg_gradient_end : "#141416")
+    readonly property real bodyOpacity: isSelf ? theme.myProfileBgOpacity : (hasSynced && synced.profile_bg_opacity !== undefined ? synced.profile_bg_opacity : 0.90)
+    readonly property string nameColor: isSelf ? theme.myNameColor : (hasSynced && synced.name_color ? synced.name_color : "#ededed")
     readonly property string statusEmoji: isSelf ? theme.myStatusEmoji : (hasSynced ? (synced.status_emoji || "") : "")
-    readonly property string ringStyle: isSelf ? theme.myAvatarRingStyle : (hasSynced && synced.avatar_ring_style ? synced.avatar_ring_style : "glow")
-    readonly property string ringColor: isSelf ? theme.myAvatarRingColor : (hasSynced && synced.avatar_ring_color ? synced.avatar_ring_color : theme.accentColor)
+    readonly property string ringStyle: isSelf ? theme.myAvatarRingStyle : (hasSynced && synced.avatar_ring_style ? synced.avatar_ring_style : "none")
+    readonly property string ringColor: isSelf ? theme.myAvatarRingColor : (hasSynced && synced.avatar_ring_color ? synced.avatar_ring_color : "#ededed")
     readonly property string trackTitle: isSelf ? theme.myTrackTitle : (hasSynced ? (synced.track_title || "") : "")
     readonly property string badgeText: isSelf ? theme.myCustomBadgeText : (hasSynced ? (synced.custom_badge_text || "") : "")
-    readonly property string badgeColor: isSelf ? theme.myCustomBadgeColor : (hasSynced && synced.custom_badge_color ? synced.custom_badge_color : "#C2C6D1")
+    readonly property string badgeColor: isSelf ? theme.myCustomBadgeColor : (hasSynced && synced.custom_badge_color ? synced.custom_badge_color : "#2a2a2e")
     readonly property string bioText: isSelf ? theme.myBioText : (hasSynced && synced.bio_text ? synced.bio_text : (profileUser.bio || ""))
     readonly property string bioFont: isSelf ? theme.myBioFont : (hasSynced && synced.bio_font ? synced.bio_font : "Georgia")
-    readonly property string bioColor: isSelf ? theme.myBioColor : (hasSynced && synced.bio_color ? synced.bio_color : "#FFFFFF")
+    readonly property string bioColor: isSelf ? theme.myBioColor : (hasSynced && synced.bio_color ? synced.bio_color : "#ededed")
 
     anchors.fill: parent
     visible: root.open
     z: 200
 
-    // Click outside backdrop to close
     Rectangle {
         anchors.fill: parent
-        color: Qt.rgba(0.03, 0.04, 0.08, 0.42)
-        MouseArea {
-            anchors.fill: parent
-            onClicked: root.closed()
-        }
+        color: Qt.rgba(0.04, 0.04, 0.05, 0.56)
+        MouseArea { anchors.fill: parent; onClicked: root.closed() }
     }
 
-    // Floating Profile Card (exact proportions & composition of Reference 1 bottom mockup!)
     Item {
         id: card
         anchors.centerIn: parent
-        anchors.horizontalCenterOffset: parent.width > 1050 ? -80 : 0
-        width: Math.min(parent.width - 48, 368)
-        height: 492
+        anchors.horizontalCenterOffset: parent.width > 1050 ? -64 : 0
+        width: Math.min(parent.width - 32, 360)
+        height: Math.min(parent.height - 32, 464)
+        opacity: root.open ? 1.0 : 0.0
+        Behavior on opacity { enabled: theme.animationsEnabled; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
 
-        scale: root.open ? 1.0 : 0.94
-        Behavior on scale { enabled: theme.animationsEnabled; NumberAnimation { duration: 200; easing.type: Easing.OutBack } }
-
-        MouseArea { anchors.fill: parent } // swallow clicks inside card
+        MouseArea { anchors.fill: parent }
 
         Rectangle {
             id: cardMask
             anchors.fill: parent
-            radius: 26
+            radius: 16
             visible: false
             layer.enabled: true
         }
@@ -84,37 +70,33 @@ Item {
         Item {
             anchors.fill: parent
             layer.enabled: true
-            layer.effect: MultiEffect {
-                maskEnabled: true
-                maskSource: cardMask
-            }
+            layer.effect: MultiEffect { maskEnabled: true; maskSource: cardMask }
 
-            // Custom profile card body background (NOT default Telegram blue!)
+            // User-customized profile body background (replaces Telegram blue!)
             Rectangle {
                 anchors.fill: parent
                 gradient: Gradient {
                     GradientStop { position: 0.0; color: theme.colorWithAlpha(root.bodyColor1, root.bodyOpacity) }
-                    GradientStop { position: 1.0; color: theme.colorWithAlpha(root.bodyColor2, Math.min(1.0, root.bodyOpacity + 0.08)) }
+                    GradientStop { position: 1.0; color: theme.colorWithAlpha(root.bodyColor2, Math.min(1.0, root.bodyOpacity + 0.06)) }
                 }
             }
 
-            // Optional custom background image inside profile body
             Image {
                 anchors.fill: parent
                 source: root.bodyBgUrl
                 visible: root.bodyBgUrl.length > 0
                 fillMode: Image.PreserveAspectCrop
-                opacity: 0.55
+                opacity: 0.5
                 asynchronous: true
             }
 
-            // TOP BANNER: Supports static JPG/PNG/WebP AND animated GIF/MP4/WebM!
+            // Full-bleed banner (static / GIF / MP4 / WebM)
             Item {
                 id: bannerArea
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: parent.right
-                height: 196
+                height: Math.min(184, Math.round(card.height * 0.41))
                 clip: true
 
                 MediaLayer {
@@ -122,78 +104,71 @@ Item {
                     sourceUrl: root.bannerUrl
                     kind: root.bannerKind
                     shaderStyle: root.bannerUrl.length === 0 ? "aurora" : "none"
-                    dimOpacity: 0.14
+                    dimOpacity: 0.16
                     active: root.open
                 }
 
-                // Bottom scrim so display name pops crisply over any banner art
                 Rectangle {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
-                    height: 76
+                    height: 80
                     gradient: Gradient {
                         GradientStop { position: 0.0; color: "transparent" }
-                        GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.58) }
+                        GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.62) }
                     }
                 }
 
-                // Animated badge indicator when banner is GIF/MP4/WebM
+                // Quiet mono indicator when banner is animated video/GIF
                 Rectangle {
                     visible: root.bannerAnim || root.bannerKind === "video" || root.bannerKind === "animated"
                     anchors.left: parent.left
                     anchors.top: parent.top
                     anchors.margins: 12
-                    width: animTxt.implicitWidth + 14
-                    height: 22; radius: 11
-                    color: Qt.rgba(0, 0, 0, 0.48)
+                    width: animTxt.implicitWidth + 12
+                    height: 20; radius: 4
+                    color: Qt.rgba(0.06, 0.06, 0.07, 0.68)
                     Text {
                         id: animTxt
                         anchors.centerIn: parent
-                        text: "LIVE BANNER"
-                        color: "#FFFFFF"
+                        text: "Live"
+                        color: "#ededed"
+                        font.family: "monospace"
                         font.pixelSize: 10
-                        font.weight: Font.Bold
                     }
                 }
 
-                // Top-right gear settings button (exact Reference 1 mockup!)
+                // Top-right settings / close button
                 Rectangle {
                     anchors.right: parent.right
                     anchors.top: parent.top
                     anchors.margins: 12
-                    width: 34; height: 34; radius: 17
-                    color: gearM.containsMouse ? Qt.rgba(1, 1, 1, 0.30) : Qt.rgba(0, 0, 0, 0.34)
-                    Text {
+                    width: 32; height: 32; radius: 8
+                    color: gearM.containsMouse ? Qt.rgba(0.08, 0.08, 0.09, 0.72) : Qt.rgba(0.08, 0.08, 0.09, 0.48)
+                    border.color: Qt.rgba(1, 1, 1, 0.14); border.width: 1
+                    Icon {
                         anchors.centerIn: parent
-                        text: root.isSelf ? "⚙" : "✕"
-                        color: "#FFFFFF"
-                        font.pixelSize: 17
+                        name: root.isSelf ? "settings" : "close"
+                        size: 16
+                        color: "#ededed"
                     }
                     MouseArea {
                         id: gearM
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
+                        anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                         onClicked: {
-                            if (root.isSelf) {
-                                root.closed()
-                                root.openSettings()
-                            } else {
-                                root.closed()
-                            }
+                            if (root.isSelf) { root.closed(); root.openSettings() }
+                            else root.closed()
                         }
                     }
                 }
 
-                // Overlapping circular avatar inside banner lower-center
                 AvatarBadge {
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.top: parent.top
-                    anchors.topMargin: 22
-                    size: 110
+                    anchors.topMargin: 24
+                    size: Math.min(96, Math.max(76, bannerArea.height - 84))
                     avatarPath: root.profileUser.avatar_path || ""
-                    avatarColor: root.profileUser.avatar_color || "#5E81AC"
+                    avatarColor: root.profileUser.avatar_color || "#3a3f4b"
                     initials: root.profileUser.initials || "ИГ"
                     ringStyle: root.ringStyle
                     ringColor: root.ringColor
@@ -201,7 +176,6 @@ Item {
                     showModDot: false
                 }
 
-                // Display name + custom status emoji next to it (exact mockup placement!)
                 Row {
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.bottom: parent.bottom
@@ -211,220 +185,169 @@ Item {
                         text: root.profileUser.display_name || "Пользователь"
                         color: root.nameColor
                         font.family: theme.fontFamily
-                        font.pixelSize: 22
-                        font.weight: Font.DemiBold
-                        style: Text.Raised
-                        styleColor: Qt.rgba(0, 0, 0, 0.55)
+                        font.pixelSize: 20
+                        font.weight: Font.Medium
                     }
                     Text {
                         visible: root.statusEmoji.length > 0
                         text: root.statusEmoji
-                        font.pixelSize: 20
+                        font.pixelSize: 18
                         anchors.verticalCenter: parent.verticalCenter
                     }
                 }
             }
 
-            // Card Body below banner
             Column {
                 anchors.top: bannerArea.bottom
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                anchors.margins: 16
-                anchors.topMargin: 12
-                spacing: 14
+                anchors.margins: 20
+                anchors.topMargin: 16
+                spacing: 12
 
-                // Pills Row: Now-Playing Track pill ("deftones-sl..") + Custom Balance/Badge pill ("баланс:7.4 gram")
+                // Track chip + Custom badge chip (nested radius: 8px, matte neutral)
                 Flow {
                     width: parent.width
-                    spacing: 10
+                    spacing: 8
 
-                    // Music / Track Pill with spinning vinyl disc!
                     Rectangle {
                         visible: root.trackTitle.length > 0
                         height: 28
-                        width: Math.min(parent.width * 0.54, trackRow.implicitWidth + 18)
-                        radius: 14
-                        color: theme.colorWithAlpha("#D8DDE6", 0.52)
-                        border.color: theme.colorWithAlpha("#FFFFFF", 0.35)
-                        border.width: 1
+                        width: Math.min(parent.width * 0.54, trackRow.implicitWidth + 16)
+                        radius: 6
+                        color: Qt.rgba(1, 1, 1, 0.12)
+                        border.color: Qt.rgba(1, 1, 1, 0.10); border.width: 1
 
                         Row {
                             id: trackRow
                             anchors.centerIn: parent
                             spacing: 6
-                            Rectangle {
-                                width: 16; height: 16; radius: 8
-                                color: "#1B1E28"
-                                anchors.verticalCenter: parent.verticalCenter
-                                Rectangle {
-                                    anchors.centerIn: parent
-                                    width: 5; height: 5; radius: 2.5
-                                    color: "#FFFFFF"
-                                }
-                                RotationAnimation on rotation {
-                                    running: root.open && theme.animationsEnabled
-                                    from: 0; to: 360; duration: 4000; loops: Animation.Infinite
-                                }
-                            }
+                            Icon { name: "disc"; size: 14; color: "#ededed"; anchors.verticalCenter: parent.verticalCenter }
                             Text {
                                 text: root.trackTitle
-                                color: "#FFFFFF"
-                                font.family: theme.fontFamily
-                                font.pixelSize: 12
-                                font.weight: Font.Medium
+                                color: "#ededed"
+                                font.family: "monospace"
+                                font.pixelSize: 11
                                 elide: Text.ElideRight
-                                width: Math.min(implicitWidth, 128)
+                                width: Math.min(implicitWidth, 124)
                                 anchors.verticalCenter: parent.verticalCenter
                             }
                         }
                     }
 
-                    // Custom Badge / Balance Pill ("баланс:7.4 gram")
                     Rectangle {
                         visible: root.badgeText.length > 0
                         height: 28
-                        width: Math.min(parent.width * 0.56, badgeTxt.implicitWidth + 22)
-                        radius: 14
-                        color: theme.colorWithAlpha(root.badgeColor, 0.55)
-                        border.color: theme.colorWithAlpha("#FFFFFF", 0.30)
-                        border.width: 1
+                        width: Math.min(parent.width * 0.54, badgeTxt.implicitWidth + 16)
+                        radius: 6
+                        color: Qt.rgba(1, 1, 1, 0.10)
+                        border.color: Qt.rgba(1, 1, 1, 0.10); border.width: 1
                         Text {
                             id: badgeTxt
                             anchors.centerIn: parent
                             text: root.badgeText
-                            color: "#FFFFFF"
-                            font.family: theme.fontFamily
-                            font.pixelSize: 12
-                            font.weight: Font.Medium
+                            color: "#ededed"
+                            font.family: "monospace"
+                            font.pixelSize: 11
                         }
                     }
                 }
 
-                // Styled custom Bio (serif / mono / custom color!)
                 Text {
                     width: parent.width
                     visible: root.bioText.length > 0
                     text: root.bioText
                     color: root.bioColor
                     font.family: root.bioFont
-                    font.pixelSize: 15
+                    font.pixelSize: 14
+                    lineHeight: 1.3
                     wrapMode: Text.Wrap
-                    lineHeight: 1.25
                 }
 
-                // Username & Mod sync status
                 Column {
                     width: parent.width
                     spacing: 4
                     Text {
                         visible: (root.profileUser.username || "").length > 0
                         text: "@" + (root.profileUser.username || "")
-                        color: theme.colorWithAlpha("#FFFFFF", 0.78)
+                        color: Qt.rgba(0.93, 0.93, 0.93, 0.65)
                         font.family: "monospace"
                         font.pixelSize: 12
                     }
-                    Text {
-                        text: root.isSelf
-                            ? (syncClient.connected ? "✦ Синхронизировано (видят все юзеры мода)" : "○ Локальный режим (подключи tg-sync-server)")
-                            : (root.hasSynced ? "✦ Кастом получен с tg-sync-server" : "Стандартный профиль Telegram")
-                        color: (root.isSelf && syncClient.connected) || root.hasSynced ? theme.accentSecondary : theme.colorWithAlpha("#FFFFFF", 0.58)
-                        font.pixelSize: 12
+                    Row {
+                        spacing: 6
+                        Rectangle {
+                            width: 6; height: 6; radius: 3
+                            color: (root.isSelf && syncClient.connected) || root.hasSynced ? "#4cc38a" : "#78787f"
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+                        Text {
+                            text: root.isSelf
+                                ? (syncClient.connected ? "Синхронизация активна" : "Локальный режим")
+                                : (root.hasSynced ? "Профиль синхронизирован" : "Обычный профиль Telegram")
+                            color: Qt.rgba(0.93, 0.93, 0.93, 0.58)
+                            font.family: theme.fontFamily
+                            font.pixelSize: 11
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
                     }
                 }
 
-                Item { width: 1; height: 6 }
+                Item { width: 1; height: 8 }
 
-                // Action buttons row
+                // Actions: off-white primary + hairline secondary (radius 8)
                 Row {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    spacing: 10
+                    width: parent.width
+                    spacing: 8
 
                     Rectangle {
                         visible: !root.isSelf
-                        width: 126; height: 38; radius: 19
-                        color: theme.colorWithAlpha(theme.accentColor, 0.85)
-                        Text {
-                            anchors.centerIn: parent
-                            text: "Написать"
-                            color: "#141926"
-                            font.family: theme.fontFamily
-                            font.pixelSize: 13
-                            font.weight: Font.DemiBold
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                root.messageUser(root.uid)
-                                root.closed()
-                            }
-                        }
+                        width: (parent.width - (root.hasSynced && Boolean(root.synced.theme_json) ? 8 : 0)) / (root.hasSynced && Boolean(root.synced.theme_json) ? 2 : 1)
+                        height: 36; radius: 8
+                        color: "#ededed"
+                        Text { anchors.centerIn: parent; text: "Написать"; color: "#141415"; font.family: theme.fontFamily; font.pixelSize: 13; font.weight: Font.Medium }
+                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { root.messageUser(root.uid); root.closed() } }
                     }
 
                     Rectangle {
                         visible: !root.isSelf && root.hasSynced && Boolean(root.synced.theme_json)
-                        width: 162; height: 38; radius: 19
-                        color: theme.colorWithAlpha("#FFFFFF", 0.22)
-                        border.color: theme.colorWithAlpha("#FFFFFF", 0.40)
-                        border.width: 1
-                        Text {
-                            anchors.centerIn: parent
-                            text: "🎨 Применить тему"
-                            color: "#FFFFFF"
-                            font.family: theme.fontFamily
-                            font.pixelSize: 12
-                            font.weight: Font.Medium
-                        }
+                        width: (parent.width - 8) / 2
+                        height: 36; radius: 8
+                        color: Qt.rgba(1, 1, 1, 0.10)
+                        border.color: Qt.rgba(1, 1, 1, 0.14); border.width: 1
+                        Text { anchors.centerIn: parent; text: "Применить тему"; color: "#ededed"; font.family: theme.fontFamily; font.pixelSize: 12; font.weight: Font.Medium }
                         MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
+                            anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                             onClicked: {
                                 theme.applyFriendThemeTemporary(root.synced.theme_json)
-                                tg.showToast("Применена тема " + (root.profileUser.display_name || "юзера"))
+                                tg.showToast("Тема применена")
                             }
                         }
                     }
 
                     Rectangle {
                         visible: root.isSelf
-                        width: 176; height: 38; radius: 19
-                        color: theme.colorWithAlpha(theme.accentColor, 0.82)
-                        Text {
-                            anchors.centerIn: parent
-                            text: "✦ Настроить профиль"
-                            color: "#141926"
-                            font.family: theme.fontFamily
-                            font.pixelSize: 13
-                            font.weight: Font.DemiBold
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                root.closed()
-                                root.openSettings()
-                            }
-                        }
+                        width: (parent.width - 8) / 2
+                        height: 36; radius: 8
+                        color: "#ededed"
+                        Text { anchors.centerIn: parent; text: "Настроить"; color: "#141415"; font.family: theme.fontFamily; font.pixelSize: 13; font.weight: Font.Medium }
+                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { root.closed(); root.openSettings() } }
                     }
 
                     Rectangle {
                         visible: root.isSelf
-                        width: 132; height: 38; radius: 19
-                        color: theme.colorWithAlpha("#FFFFFF", 0.20)
-                        border.color: theme.colorWithAlpha("#FFFFFF", 0.35)
-                        border.width: 1
-                        Text {
-                            anchors.centerIn: parent
-                            text: "↑ Опубликовать"
-                            color: "#FFFFFF"
-                            font.family: theme.fontFamily
-                            font.pixelSize: 12
+                        width: (parent.width - 8) / 2
+                        height: 36; radius: 8
+                        color: Qt.rgba(1, 1, 1, 0.10)
+                        border.color: Qt.rgba(1, 1, 1, 0.14); border.width: 1
+                        Row {
+                            anchors.centerIn: parent; spacing: 6
+                            Icon { name: "upload"; size: 14; color: "#ededed"; anchors.verticalCenter: parent.verticalCenter }
+                            Text { text: "Опубликовать"; color: "#ededed"; font.family: theme.fontFamily; font.pixelSize: 12; font.weight: Font.Medium; anchors.verticalCenter: parent.verticalCenter }
                         }
                         MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
+                            anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                             onClicked: {
                                 var m = theme.myProfileCustomizationMap(tg.me.id || 0, tg.me.username || "", tg.me.display_name || "")
                                 syncClient.pushMyProfile(tg.me.id || 0, m)
@@ -435,13 +358,13 @@ Item {
             }
         }
 
-        // Crisp hairline outer rim around floating profile card
+        // Quiet 1px hairline outer border (no thick white rim)
         Rectangle {
             anchors.fill: parent
-            radius: 26
+            radius: 16
             color: "transparent"
-            border.color: theme.colorWithAlpha("#FFFFFF", 0.38)
-            border.width: 1.2
+            border.color: Qt.rgba(1, 1, 1, 0.12)
+            border.width: 1
         }
     }
 }

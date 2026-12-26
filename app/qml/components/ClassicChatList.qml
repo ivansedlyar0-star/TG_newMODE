@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Layouts
 
-// Hero feature from Reference 2 (Sakura Glass Classic mockup):
-// Floating rounded glass sidebar with header, pill search bar, folder tabs, and virtualized chat rows!
+// Quiet architectural sidebar (unslop 4px grid, 260px width, 8px control radius, monochrome line icons).
 Item {
     id: root
     signal chatActivated(var chatId)
@@ -11,113 +11,86 @@ Item {
     signal settingsRequested()
 
     GlassPanel {
-        id: sidebar
         anchors.fill: parent
-        radius: theme.panelRadius
+        radius: Math.min(20, theme.panelRadius)
         baseColor: theme.panelColor
         glassOpacity: theme.panelOpacity
-        specularAlpha: 0.16
 
-        Column {
+        ColumnLayout {
             anchors.fill: parent
-            anchors.topMargin: 12
-            anchors.bottomMargin: 8
-            spacing: 10
+            anchors.margins: 12
+            spacing: 12
 
-            // Top bar: hamburger menu + "Telegram" title + quick layout toggle button
-            Item {
-                width: parent.width
-                height: 36
+            // Header: 36px row, aligned icons
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 36
+                spacing: 8
 
                 Rectangle {
-                    anchors.left: parent.left
-                    anchors.leftMargin: 12
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 34; height: 34; radius: 17
-                    color: menuH.containsMouse ? theme.colorWithAlpha("#FFFFFF", 0.14) : "transparent"
-                    Column {
-                        anchors.centerIn: parent
-                        spacing: 4
-                        Repeater {
-                            model: 3
-                            Rectangle { width: 16; height: 2; radius: 1; color: theme.textPrimary }
-                        }
-                    }
+                    Layout.preferredWidth: 32; Layout.preferredHeight: 32; radius: 8
+                    color: menuH.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
+                    Icon { anchors.centerIn: parent; name: "menu"; size: 17; color: theme.textPrimary }
                     MouseArea {
-                        id: menuH
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
+                        id: menuH; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                         onClicked: root.menuRequested()
                     }
                 }
 
                 Text {
-                    anchors.left: parent.left
-                    anchors.leftMargin: 56
-                    anchors.verticalCenter: parent.verticalCenter
+                    Layout.fillWidth: true
                     text: theme.appTitle
                     color: theme.textPrimary
                     font.family: theme.fontFamily
-                    font.pixelSize: 17
-                    font.weight: Font.DemiBold
+                    font.pixelSize: 16
+                    font.weight: Font.Medium
                 }
 
-                // 1-click Revolver mode switch badge
                 Rectangle {
-                    anchors.right: parent.right
-                    anchors.rightMargin: 12
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 34; height: 34; radius: 17
-                    color: revTog.containsMouse ? theme.colorWithAlpha("#FFFFFF", 0.18) : theme.colorWithAlpha("#FFFFFF", 0.08)
-                    Text {
-                        anchors.centerIn: parent
-                        text: "◎"
-                        color: theme.accentColor
-                        font.pixelSize: 16
-                    }
+                    Layout.preferredWidth: 32; Layout.preferredHeight: 32; radius: 8
+                    color: revTog.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
+                    Icon { anchors.centerIn: parent; name: "revolver"; size: 16; color: theme.textSecondary }
                     MouseArea {
-                        id: revTog
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            theme.layoutMode = "revolver"
-                            theme.save()
-                        }
+                        id: revTog; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: { theme.layoutMode = "revolver"; theme.save() }
+                    }
+                }
+
+                Rectangle {
+                    Layout.preferredWidth: 32; Layout.preferredHeight: 32; radius: 8
+                    color: setTog.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
+                    Icon { anchors.centerIn: parent; name: "settings"; size: 16; color: theme.textSecondary }
+                    MouseArea {
+                        id: setTog; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: root.settingsRequested()
                     }
                 }
             }
 
-            // Pill search bar with user avatar inside (exact Sakura layout!)
+            // Search input (36px, radius 8) with own avatar inside right edge
             Rectangle {
-                anchors.horizontalCenter: parent.horizontalCenter
-                width: parent.width - 20
-                height: 38
-                radius: 19
-                color: theme.colorWithAlpha("#0D0F18", 0.36)
-                border.color: theme.colorWithAlpha("#FFFFFF", 0.16)
+                Layout.fillWidth: true
+                Layout.preferredHeight: 36
+                radius: 8
+                color: Qt.rgba(0.05, 0.05, 0.06, 0.42)
+                border.color: Qt.rgba(1, 1, 1, 0.09)
                 border.width: 1
 
-                Row {
+                RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: 12
+                    anchors.leftMargin: 10
                     anchors.rightMargin: 4
                     spacing: 8
 
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: "⌕"
-                        color: theme.colorWithAlpha(theme.textPrimary, 0.72)
-                        font.pixelSize: 16
-                    }
+                    Icon { name: "search"; size: 15; color: theme.textSecondary }
+
                     TextInput {
                         id: searchInput
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width - 70
+                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignVCenter
                         color: theme.textPrimary
                         font.family: theme.fontFamily
-                        font.pixelSize: 14
+                        font.pixelSize: 13
                         clip: true
                         text: chatModel.searchQuery
                         onTextEdited: {
@@ -127,18 +100,19 @@ Item {
                         Text {
                             visible: searchInput.text.length === 0
                             text: "Поиск"
-                            color: theme.colorWithAlpha(theme.textPrimary, 0.50)
+                            color: theme.colorWithAlpha(theme.textPrimary, 0.45)
                             font: searchInput.font
                         }
                     }
+
                     AvatarBadge {
-                        anchors.verticalCenter: parent.verticalCenter
-                        size: 30
+                        Layout.preferredWidth: 26
+                        Layout.preferredHeight: 26
+                        size: 26
                         avatarPath: tg.me.avatar_path || ""
-                        avatarColor: tg.me.avatar_color || "#5E81AC"
+                        avatarColor: tg.me.avatar_color || "#3a3f4b"
                         initials: tg.me.initials || "ME"
-                        ringStyle: theme.myAvatarRingStyle
-                        ringColor: theme.myAvatarRingColor
+                        ringStyle: "none"
                         showModDot: false
                         MouseArea {
                             anchors.fill: parent
@@ -149,46 +123,38 @@ Item {
                 }
             }
 
-            // Folder Tabs ("Все", "WW", "Каналы", etc.)
+            // Folder tabs: quiet hairline underline indicator, no bloated pill tabs
             Item {
-                width: parent.width
-                height: 34
+                Layout.fillWidth: true
+                Layout.preferredHeight: 32
 
                 ListView {
                     anchors.fill: parent
-                    anchors.leftMargin: 10
-                    anchors.rightMargin: 10
                     orientation: ListView.Horizontal
-                    spacing: 6
+                    spacing: 16
                     clip: true
                     model: chatModel.folders
                     delegate: Item {
                         required property var modelData
                         readonly property bool activeTab: chatModel.activeFolderId === modelData.id
-                        width: Math.max(76, tabText.implicitWidth + 28)
+                        width: tabText.implicitWidth + 4
                         height: 32
 
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: 16
-                            color: activeTab ? theme.colorWithAlpha(theme.accentColor, 0.34) : "transparent"
-                        }
                         Text {
                             id: tabText
                             anchors.centerIn: parent
                             text: modelData.title
-                            color: activeTab ? theme.textPrimary : theme.colorWithAlpha(theme.textPrimary, 0.65)
+                            color: activeTab ? theme.textPrimary : theme.colorWithAlpha(theme.textPrimary, 0.56)
                             font.family: theme.fontFamily
                             font.pixelSize: 13
-                            font.weight: activeTab ? Font.DemiBold : Font.Normal
+                            font.weight: activeTab ? Font.Medium : Font.Normal
                         }
                         Rectangle {
                             anchors.bottom: parent.bottom
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            width: activeTab ? parent.width * 0.56 : 0
-                            height: 2.5; radius: 1.5
-                            color: theme.accentColor
-                            Behavior on width { NumberAnimation { duration: 160 } }
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            height: activeTab ? 1.5 : 0
+                            color: theme.textPrimary
                         }
                         MouseArea {
                             anchors.fill: parent
@@ -197,20 +163,26 @@ Item {
                         }
                     }
                 }
+
+                Rectangle {
+                    anchors.bottom: parent.bottom
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    height: 1
+                    color: Qt.rgba(1, 1, 1, 0.08)
+                }
             }
 
-            // Virtualized Chat List (handles 10,000+ chats smoothly!)
+            // Virtualized Chat List (uniform 56px rows, 4px spacing, radius 8 active surface step)
             ListView {
                 id: listView
-                width: parent.width
-                height: parent.height - 134
+                Layout.fillWidth: true
+                Layout.fillHeight: true
                 clip: true
+                spacing: 4
                 cacheBuffer: 400
                 model: chatModel
-
-                ScrollBar.vertical: ScrollBar {
-                    policy: ScrollBar.AsNeeded
-                }
+                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
                 delegate: Item {
                     id: rowItem
@@ -231,105 +203,89 @@ Item {
 
                     readonly property bool selected: tg.activeChatId === chatId
                     width: listView.width
-                    height: 64
+                    height: 56
 
                     Rectangle {
                         anchors.fill: parent
-                        anchors.leftMargin: 6
-                        anchors.rightMargin: 6
-                        anchors.topMargin: 2
-                        anchors.bottomMargin: 2
-                        radius: 16
+                        radius: 8
                         color: selected
-                            ? theme.colorWithAlpha(theme.accentColor, 0.34)
-                            : (rowMouse.containsMouse ? theme.colorWithAlpha("#FFFFFF", 0.10) : "transparent")
+                            ? Qt.rgba(1, 1, 1, 0.12)
+                            : (rowMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.06) : "transparent")
+                        border.color: selected ? Qt.rgba(1, 1, 1, 0.10) : "transparent"
+                        border.width: 1
                     }
 
-                    Row {
+                    RowLayout {
                         anchors.fill: parent
-                        anchors.leftMargin: 14
-                        anchors.rightMargin: 14
-                        spacing: 11
+                        anchors.leftMargin: 8
+                        anchors.rightMargin: 8
+                        spacing: 10
 
                         AvatarBadge {
-                            anchors.verticalCenter: parent.verticalCenter
-                            size: 46
+                            Layout.preferredWidth: 40
+                            Layout.preferredHeight: 40
+                            size: 40
                             avatarPath: rowItem.avatarPath
                             avatarColor: rowItem.avatarColor
                             initials: rowItem.initials
                             isModUser: rowItem.isModUser
-                            ringStyle: rowItem.isModUser ? "solid" : "none"
-                            ringColor: theme.accentSecondary
+                            ringStyle: "none"
                         }
 
-                        Column {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width - 57
-                            spacing: 4
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 2
 
-                            Row {
-                                width: parent.width
+                            RowLayout {
+                                Layout.fillWidth: true
                                 spacing: 4
                                 Text {
+                                    Layout.fillWidth: true
                                     text: rowItem.title
                                     color: theme.textPrimary
                                     font.family: theme.fontFamily
-                                    font.pixelSize: 14
-                                    font.weight: Font.DemiBold
+                                    font.pixelSize: 13
+                                    font.weight: Font.Medium
                                     elide: Text.ElideRight
-                                    width: parent.width - timeTxt.implicitWidth - (rowItem.verified ? 18 : 0) - (rowItem.statusEmoji.length > 0 ? 18 : 0) - 10
                                 }
-                                Text {
+                                Icon {
                                     visible: rowItem.verified
-                                    text: "✓"
-                                    color: theme.accentColor
-                                    font.pixelSize: 11
-                                    font.weight: Font.Bold
+                                    name: "verified"
+                                    size: 13
+                                    color: theme.textSecondary
                                 }
                                 Text {
-                                    visible: rowItem.statusEmoji.length > 0
-                                    text: rowItem.statusEmoji
-                                    font.pixelSize: 11
-                                }
-                                Text {
-                                    id: timeTxt
                                     text: rowItem.timeText
-                                    color: theme.colorWithAlpha(theme.textPrimary, 0.56)
-                                    font.family: theme.fontFamily
+                                    color: theme.colorWithAlpha(theme.textPrimary, 0.48)
+                                    font.family: "monospace"
                                     font.pixelSize: 11
                                 }
                             }
 
-                            Row {
-                                width: parent.width
+                            RowLayout {
+                                Layout.fillWidth: true
                                 spacing: 6
                                 Text {
+                                    Layout.fillWidth: true
                                     text: rowItem.lastMessage
-                                    color: theme.colorWithAlpha(theme.textPrimary, 0.72)
+                                    color: theme.colorWithAlpha(theme.textPrimary, 0.62)
                                     font.family: theme.fontFamily
                                     font.pixelSize: 12
                                     elide: Text.ElideRight
-                                    width: parent.width - (rowItem.unreadCount > 0 ? 28 : 0) - (rowItem.readStatus > 0 ? 18 : 0)
+                                }
+                                Icon {
+                                    visible: rowItem.readStatus > 0
+                                    name: rowItem.readStatus === 2 ? "check-double" : "check"
+                                    size: 13
+                                    color: theme.colorWithAlpha(theme.textPrimary, 0.56)
                                 }
                                 Text {
-                                    visible: rowItem.readStatus > 0
-                                    text: rowItem.readStatus === 2 ? "✓✓" : "✓"
-                                    color: theme.accentColor
-                                    font.pixelSize: 11
-                                }
-                                Rectangle {
                                     visible: rowItem.unreadCount > 0
-                                    width: Math.max(20, uTxt.implicitWidth + 10)
-                                    height: 19; radius: 9.5
-                                    color: rowItem.muted ? theme.colorWithAlpha("#FFFFFF", 0.30) : theme.accentColor
-                                    Text {
-                                        id: uTxt
-                                        anchors.centerIn: parent
-                                        text: rowItem.unreadCount
-                                        color: "#FFFFFF"
-                                        font.pixelSize: 10
-                                        font.weight: Font.Bold
-                                    }
+                                    text: String(rowItem.unreadCount)
+                                    color: rowItem.muted ? theme.colorWithAlpha(theme.textPrimary, 0.48) : theme.textPrimary
+                                    font.family: "monospace"
+                                    font.pixelSize: 11
+                                    font.weight: Font.Medium
                                 }
                             }
                         }
@@ -343,28 +299,6 @@ Item {
                         onClicked: root.chatActivated(rowItem.chatId)
                     }
                 }
-            }
-        }
-
-        // Floating circular settings/compose button at bottom-right (exact Sakura screenshot!)
-        Rectangle {
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            anchors.margins: 14
-            width: 48; height: 48; radius: 24
-            color: fabMouse.containsMouse ? Qt.lighter(theme.accentColor, 1.12) : "#FFFFFF"
-            Text {
-                anchors.centerIn: parent
-                text: "⚙"
-                color: "#221E2E"
-                font.pixelSize: 21
-            }
-            MouseArea {
-                id: fabMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.settingsRequested()
             }
         }
     }

@@ -62,8 +62,15 @@ void TgBridge::loadCredentials() {
 }
 
 void TgBridge::saveApiCredentials(int apiId, const QString& apiHash) {
+    QString trimmedHash = apiHash.trimmed();
+    if (apiId <= 0 || trimmedHash.size() < 16) {
+        m_authState = "need_api";
+        m_authMessage = QStringLiteral("Укажи корректные API ID и API Hash");
+        emit authChanged();
+        return;
+    }
     m_apiId = apiId;
-    m_apiHash = apiHash.trimmed();
+    m_apiHash = trimmedHash;
     QJsonObject obj{{"api_id", m_apiId}, {"api_hash", m_apiHash}};
     QFile f(m_credsPath);
     if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
@@ -87,12 +94,15 @@ void TgBridge::sendJsonCommand(const QJsonObject& obj) {
 void TgBridge::connectTelegram() {
     if (m_apiId <= 0 || m_apiHash.isEmpty()) {
         m_authState = "need_api";
-        m_authMessage = QStringLiteral("Укажите api_id и api_hash с my.telegram.org");
+        m_authMessage = QStringLiteral("Укажи api_id и api_hash с my.telegram.org");
         emit authChanged();
         return;
     }
     m_previewMode = false;
+    m_authState = "connecting";
+    m_authMessage = QStringLiteral("Подключаемся к серверам Telegram");
     emit modeChanged();
+    emit authChanged();
     sendJsonCommand({{"cmd", "init"}, {"api_id", m_apiId}, {"api_hash", m_apiHash}});
 }
 
@@ -472,22 +482,22 @@ void TgBridge::seedPreviewData() {
     channels.broadcasts = true;
     m_chats->setFolders({ww, channels});
 
-    // Conversation matching Reference 2 ("Sakura Glass" speed comparison!)
+    // Conversation matching Reference 2 ("Sakura Glass" speed comparison)
     m_previewMessages[1001] = {
-        {1, 1001, 1001, QStringLiteral("Ваня ❤️"), QStringLiteral("и он быстрее работает чем деф тг"), now - 400, false, true, 0, "", "", "", "", false, false, 0},
-        {2, 1001, 1001, QStringLiteral("Ваня ❤️"), QStringLiteral("А у тебя дефолт тг лагает"), now - 390, false, true, 1, QStringLiteral("Ваня ❤️"), QStringLiteral("и он быстрее работает чем деф тг"), "", "", false, false, 0},
-        {3, 1001, 1001, QStringLiteral("Ваня ❤️"), QStringLiteral("А за счёт чего скорость то?"), now - 350, false, true, 1, QStringLiteral("Ваня ❤️"), QStringLiteral("и он быстрее работает чем деф тг"), "", "", false, false, 0},
+        {1, 1001, 1001, QStringLiteral("Ваня"), QStringLiteral("и он быстрее работает чем деф тг"), now - 400, false, true, 0, "", "", "", "", false, false, 0},
+        {2, 1001, 1001, QStringLiteral("Ваня"), QStringLiteral("А у тебя дефолт тг лагает"), now - 390, false, true, 1, QStringLiteral("Ваня"), QStringLiteral("и он быстрее работает чем деф тг"), "", "", false, false, 0},
+        {3, 1001, 1001, QStringLiteral("Ваня"), QStringLiteral("А за счёт чего скорость то"), now - 350, false, true, 1, QStringLiteral("Ваня"), QStringLiteral("и он быстрее работает чем деф тг"), "", "", false, false, 0},
         {4, 1001, 7770001, QStringLiteral("Иван Гойда"), QStringLiteral("да"), now - 320, true, true, 0, "", "", "", "", false, false, 0},
-        {5, 1001, 7770001, QStringLiteral("Иван Гойда"), QStringLiteral("Qt 6 Scene Graph + Vulkan + Rust grammers MTProto — без жирного Electron!"), now - 310, true, true, 3, QStringLiteral("Ваня ❤️"), QStringLiteral("А за счёт чего скорость то?"), "", "", false, false, 0},
-        {6, 1001, 1001, QStringLiteral("Ваня ❤️"), QStringLiteral("Пон, не ну красава конечно"), now - 260, false, true, 5, QStringLiteral("Иван Гойда"), QStringLiteral("Qt 6 Scene Graph + Vulkan..."), "", "", false, false, 0},
-        {7, 1001, 1001, QStringLiteral("Ваня ❤️"), QStringLiteral("Добавь ещё чтобы каждый юзер мода видел баннер и тему другого юзера"), now - 200, false, true, 0, "", "", "", "", false, false, 0},
-        {8, 1001, 7770001, QStringLiteral("Иван Гойда"), QStringLiteral("Уже встроено через tg-sync-server + WebSocket + Ed25519 подпись ✦"), now - 160, true, true, 7, QStringLiteral("Ваня ❤️"), QStringLiteral("Добавь ещё чтобы каждый..."), "", "", false, false, 0},
-        {9, 1001, 1001, QStringLiteral("Ваня ❤️"), QStringLiteral("И прозрачные баблы + револьвер чатов!"), now - 120, false, true, 0, "", "", "", "", false, false, 0},
-        {10, 1001, 7770001, QStringLiteral("Иван Гойда"), QStringLiteral("сделаем 🔥 попробуй открыть профиль или настройки ⚙"), now - 80, true, true, 0, "", "", "", "", false, false, 0},
+        {5, 1001, 7770001, QStringLiteral("Иван Гойда"), QStringLiteral("Qt 6 Scene Graph + Rust grammers MTProto, без Electron"), now - 310, true, true, 3, QStringLiteral("Ваня"), QStringLiteral("А за счёт чего скорость то"), "", "", false, false, 0},
+        {6, 1001, 1001, QStringLiteral("Ваня"), QStringLiteral("Пон, не ну красава конечно"), now - 260, false, true, 5, QStringLiteral("Иван Гойда"), QStringLiteral("Qt 6 Scene Graph + Rust grammers..."), "", "", false, false, 0},
+        {7, 1001, 1001, QStringLiteral("Ваня"), QStringLiteral("Добавь чтобы каждый юзер мода видел баннер и тему другого"), now - 200, false, true, 0, "", "", "", "", false, false, 0},
+        {8, 1001, 7770001, QStringLiteral("Иван Гойда"), QStringLiteral("Уже работает через tg-sync-server и WebSocket"), now - 160, true, true, 7, QStringLiteral("Ваня"), QStringLiteral("Добавь чтобы каждый..."), "", "", false, false, 0},
+        {9, 1001, 1001, QStringLiteral("Ваня"), QStringLiteral("И прозрачные баблы с револьвером"), now - 120, false, true, 0, "", "", "", "", false, false, 0},
+        {10, 1001, 7770001, QStringLiteral("Иван Гойда"), QStringLiteral("сделано, можно открыть профиль или настройки"), now - 80, true, true, 0, "", "", "", "", false, false, 0},
     };
 
     m_previewMessages[1002] = {
-        {20, 1002, 1002, QStringLiteral("Генерал Майонез"), QStringLiteral("Режим револьвера просто пушка, колесо мыши крутит как барабан"), now - 200, false, true, 0, "", "", "", "", false, false, 0},
+        {20, 1002, 1002, QStringLiteral("Генерал Майонез"), QStringLiteral("Режим револьвера хорошо крутится колесом мыши"), now - 200, false, true, 0, "", "", "", "", false, false, 0},
         {21, 1002, 7770001, QStringLiteral("Иван Гойда"), QStringLiteral("https://github.com/ivansedlyar0-star/TG_newMODE"), now - 60, true, true, 0, "", "", "", "", false, false, 0},
     };
     m_previewMessages[1003] = {

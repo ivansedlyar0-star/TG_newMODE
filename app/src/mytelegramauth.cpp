@@ -1,10 +1,9 @@
 #include "mytelegramauth.h"
 
+#include <QDebug>
 #include <QDesktopServices>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QNetworkCookie>
-#include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QRegularExpression>
 #include <QUrl>
@@ -15,6 +14,22 @@ MyTelegramAuth::MyTelegramAuth(QObject* parent)
     , m_cookies(new QNetworkCookieJar(this))
 {
     m_nam.setCookieJar(m_cookies);
+    m_watchdog.setSingleShot(true);
+    connect(&m_watchdog, &QTimer::timeout, this, [this]() {
+        if (m_activeReply) {
+            qWarning() << "[web-auth] watchdog timeout:" << m_timeoutMsg;
+            QNetworkReply* r = m_activeReply;
+            m_activeReply = nullptr;
+            r->disconnect(this);
+            r->abort();
+            r->deleteLater();
+        }
+        if (busy()) {
+            setError(m_timeoutMsg.isEmpty()
+                ? QStringLiteral("Истекло время ожидания ответа my.telegram.org. Проверь сеть или введи API ID вручную")
+                : m_timeoutMsg, true);
+        }
+    });
 }
 
 QString MyTelegramAuth::normalizePhone(const QString& raw) {
@@ -26,15 +41,64 @@ QString MyTelegramAuth::normalizePhone(const QString& raw) {
     return out;
 }
 
+void MyTelegramAuth::prepareRequest(QNetworkRequest& req, const QString& referer, bool isAjax) const {
+    // Force HTTP/1.1 to prevent HTTP/2 keep-alive stalls behind TUN/VPN proxies
+    req.setAttribute(QNetworkRequest::Http2AllowedAttribute, false);
+    req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+    req.setRawHeader("Origin", "https://my.telegram.org");
+    req.setRawHeader("Referer", referer.toUtf8());
+    req.setRawHeader("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36");
+    req.setRawHeader("Connection", "close");
+    if (isAjax) {
+        req.setHeader(QNetworkRequest::ContentTypeHeader, "application/x-www-form-urlencoded; charset=UTF-8");
+        req.setRawHeader("X-Requested-With", "XMLHttpRequest");
+        req.setRawHeader("Accept", "application/json, text/plain, */*");
+    } else {
+        req.setRawHeader("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+    }
+    req.setTransferTimeout(10000);
+}
+
+void MyTelegramAuth::trackReply(QNetworkReply* reply, int timeoutMs, const QString& timeoutMsg) {
+    clearActiveReply();
+    m_activeReply = reply;
+    m_timeoutMsg = timeoutMsg;
+    m_watchdog.start(timeoutMs);
+}
+
+void MyTelegramAuth::clearActiveReply() {
+    m_watchdog.stop();
+    if (m_activeReply) {
+        QNetworkReply* r = m_activeReply;
+        m_activeReply = nullptr;
+        r->disconnect(this);
+        r->abort();
+        r->deleteLater();
+    }
+}
+
+void MyTelegramAuth::cancel() {
+    qInfo() << "[web-auth] cancelled by user at step" << m_step;
+    clearActiveReply();
+    if (m_randomHash.isEmpty()) {
+        m_step = "idle";
+        m_statusText = QStringLiteral("Запрос отменён");
+    } else {
+        m_step = "code_sent";
+        m_statusText = QStringLiteral("Запрос отменён. Можешь повторить ввод кода");
+    }
+    emit changed();
+}
+
 void MyTelegramAuth::reset() {
+    clearActiveReply();
     m_step = "idle";
     m_statusText.clear();
     m_randomHash.clear();
-    if (m_cookies) {
-        delete m_cookies;
-        m_cookies = new QNetworkCookieJar(this);
-        m_nam.setCookieJar(m_cookies);
-    }
+    m_showPortalLink = false;
+    delete m_cookies;
+    m_cookies = new QNetworkCookieJar(this);
+    m_nam.setCookieJar(m_cookies);
     emit changed();
 }
 
@@ -46,9 +110,29 @@ void MyTelegramAuth::openMyTelegramPortal() {
     QDesktopServices::openUrl(QUrl(QStringLiteral("https://my.telegram.org/apps")));
 }
 
-void MyTelegramAuth::setError(const QString& msg) {
+QString MyTelegramAuth::extractServerError(const QByteArray& body) {
+    QByteArray trimmed = body.trimmed();
+    if (trimmed.isEmpty()) return {};
+    auto doc = QJsonDocument::fromJson(trimmed);
+    if (doc.isObject()) {
+        QString txt = doc.object()["text"].toString().trimmed();
+        if (!txt.isEmpty()) return txt;
+        QString err = doc.object()["error"].toString().trimmed();
+        if (!err.isEmpty()) return err;
+    }
+    if (trimmed.size() < 200 && !trimmed.startsWith('<')) {
+        return QString::fromUtf8(trimmed);
+    }
+    return {};
+}
+
+void MyTelegramAuth::setError(const QString& msg, bool portalLink) {
+    m_watchdog.stop();
+    m_activeReply = nullptr;
     m_step = "error";
     m_statusText = msg;
+    m_showPortalLink = portalLink;
+    qWarning() << "[web-auth] error:" << msg;
     emit changed();
     emit failed(msg);
 }
@@ -56,47 +140,56 @@ void MyTelegramAuth::setError(const QString& msg) {
 void MyTelegramAuth::sendConfirmationCode(const QString& rawPhone) {
     QString cleaned = normalizePhone(rawPhone);
     if (cleaned.size() < 7) {
-        setError(QStringLiteral("Введи корректный номер в международном формате, например +79991234567"));
+        setError(QStringLiteral("Введи номер в международном формате, например +79991234567"), false);
         return;
     }
     m_phone = cleaned;
     m_randomHash.clear();
+    m_showPortalLink = false;
     m_step = "sending";
-    m_statusText = QStringLiteral("Отправляем код подтверждения через Telegram Web (my.telegram.org)...");
+    m_statusText = QStringLiteral("Отправляем запрос на my.telegram.org");
     emit changed();
 
+    qInfo() << "[web-auth] POST /auth/send_password";
     QNetworkRequest req(QUrl(QStringLiteral("https://my.telegram.org/auth/send_password")));
-    req.setHeader(QNetworkRequest::ContentTypeHeader, "application/x-www-form-urlencoded; charset=UTF-8");
-    req.setRawHeader("Origin", "https://my.telegram.org");
-    req.setRawHeader("Referer", "https://my.telegram.org/auth");
-    req.setRawHeader("X-Requested-With", "XMLHttpRequest");
-    req.setRawHeader("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) RevolverTG/0.1");
-    req.setTransferTimeout(15000);
+    prepareRequest(req, QStringLiteral("https://my.telegram.org/auth"), true);
 
     QUrlQuery q;
     q.addQueryItem("phone", m_phone);
     auto* reply = m_nam.post(req, q.toString(QUrl::FullyEncoded).toUtf8());
+    trackReply(reply, 12000, QStringLiteral("my.telegram.org не ответил за 12 сек. Проверь VPN/сеть или введи API ID вручную"));
 
     connect(reply, &QNetworkReply::finished, this, [this, reply]() {
-        reply->deleteLater();
+        m_watchdog.stop();
+        if (m_activeReply == reply) m_activeReply = nullptr;
+        int httpCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         QByteArray body = reply->readAll();
-        if (reply->error() != QNetworkReply::NoError) {
-            setError(QStringLiteral("Не удалось связаться с my.telegram.org: ") + reply->errorString());
-            return;
-        }
+        auto err = reply->error();
+        QString errStr = reply->errorString();
+        reply->deleteLater();
+
+        qInfo() << "[web-auth] send_password HTTP" << httpCode << "len=" << body.size();
+
         auto doc = QJsonDocument::fromJson(body);
-        if (doc.isObject() && doc.object().contains("random_hash")) {
+        if (httpCode >= 200 && httpCode < 300 && doc.isObject() && doc.object().contains("random_hash")) {
             m_randomHash = doc.object()["random_hash"].toString();
             m_step = "code_sent";
-            m_statusText = QStringLiteral("Код отправлен в твой Telegram / Telegram Web (чат Telegram). Введи его ниже:");
+            m_statusText = QStringLiteral("Код отправлен в чат Telegram. Открой приложение или TG Web и введи его ниже");
             emit changed();
             return;
         }
-        QString txt = QString::fromUtf8(body).trimmed();
-        if (txt.contains("too many", Qt::CaseInsensitive) || txt.contains("limit", Qt::CaseInsensitive)) {
-            setError(QStringLiteral("Telegram временно ограничил запросы кода. Подожди пару минут или введи API ID вручную."));
+
+        QString serverMsg = extractServerError(body);
+        if (serverMsg.contains("too many", Qt::CaseInsensitive) || serverMsg.contains("limit", Qt::CaseInsensitive)) {
+            setError(QStringLiteral("Лимит запросов на my.telegram.org. Подожди немного или введи API ID вручную"), true);
+        } else if (serverMsg.contains("Invalid phone", Qt::CaseInsensitive)) {
+            setError(QStringLiteral("Неверный номер телефона. Проверь код страны (+7...)"), false);
+        } else if (!serverMsg.isEmpty()) {
+            setError(QStringLiteral("Ответ my.telegram.org: ") + serverMsg, true);
+        } else if (err != QNetworkReply::NoError) {
+            setError(QStringLiteral("Нет связи с my.telegram.org: ") + errStr, true);
         } else {
-            setError(QStringLiteral("Ответ my.telegram.org: ") + (txt.isEmpty() ? QStringLiteral("неверный номер или ошибка") : txt.left(140)));
+            setError(QStringLiteral("Неожиданный ответ my.telegram.org (HTTP ") + QString::number(httpCode) + ")", true);
         }
     });
 }
@@ -104,39 +197,53 @@ void MyTelegramAuth::sendConfirmationCode(const QString& rawPhone) {
 void MyTelegramAuth::verifyConfirmationCode(const QString& rawCode) {
     QString code = rawCode.trimmed();
     if (code.isEmpty() || m_randomHash.isEmpty()) {
-        setError(QStringLiteral("Введи код подтверждения из сообщения Telegram"));
+        setError(QStringLiteral("Введи код подтверждения из чата Telegram"), false);
         return;
     }
+    m_showPortalLink = false;
     m_step = "verifying";
-    m_statusText = QStringLiteral("Проверяем код подтверждения...");
+    m_statusText = QStringLiteral("Проверяем код подтверждения");
     emit changed();
 
+    qInfo() << "[web-auth] POST /auth/login";
     QNetworkRequest req(QUrl(QStringLiteral("https://my.telegram.org/auth/login")));
-    req.setHeader(QNetworkRequest::ContentTypeHeader, "application/x-www-form-urlencoded; charset=UTF-8");
-    req.setRawHeader("Origin", "https://my.telegram.org");
-    req.setRawHeader("Referer", "https://my.telegram.org/auth");
-    req.setRawHeader("X-Requested-With", "XMLHttpRequest");
-    req.setRawHeader("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) RevolverTG/0.1");
-    req.setTransferTimeout(15000);
+    prepareRequest(req, QStringLiteral("https://my.telegram.org/auth"), true);
 
     QUrlQuery q;
     q.addQueryItem("phone", m_phone);
     q.addQueryItem("random_hash", m_randomHash);
     q.addQueryItem("password", code);
     auto* reply = m_nam.post(req, q.toString(QUrl::FullyEncoded).toUtf8());
+    trackReply(reply, 12000, QStringLiteral("Проверка кода зависла. Попробуй снова или введи API ID вручную"));
 
     connect(reply, &QNetworkReply::finished, this, [this, reply]() {
-        reply->deleteLater();
+        m_watchdog.stop();
+        if (m_activeReply == reply) m_activeReply = nullptr;
+        int httpCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         QByteArray body = reply->readAll();
+        auto err = reply->error();
+        QString errStr = reply->errorString();
+        reply->deleteLater();
+
         QString txt = QString::fromUtf8(body).trimmed();
-        if (reply->error() != QNetworkReply::NoError) {
-            setError(QStringLiteral("Ошибка проверки кода: ") + reply->errorString());
+        qInfo() << "[web-auth] login HTTP" << httpCode << "len=" << body.size();
+
+        QString serverMsg = extractServerError(body);
+        if (httpCode >= 400) {
+            m_step = "code_sent";
+            m_statusText = !serverMsg.isEmpty()
+                ? (QStringLiteral("Не подошёл код: ") + serverMsg)
+                : (QStringLiteral("Ошибка проверки кода (HTTP ") + QString::number(httpCode) + ")");
+            emit changed();
             return;
         }
-        bool ok = (txt == "true" || txt.contains("\"ok\":true") || txt.contains("true"));
-        if (!ok && txt.contains("Invalid", Qt::CaseInsensitive)) {
+        if (err != QNetworkReply::NoError && txt.isEmpty()) {
+            setError(QStringLiteral("Ошибка сети: ") + errStr, true);
+            return;
+        }
+        if (txt.contains("Invalid", Qt::CaseInsensitive) || txt.contains("incorrect", Qt::CaseInsensitive)) {
             m_step = "code_sent";
-            m_statusText = QStringLiteral("Неверный код подтверждения. Скопируй его целиком из чата Telegram.");
+            m_statusText = QStringLiteral("Неверный код подтверждения. Скопируй его целиком из сообщения Telegram");
             emit changed();
             return;
         }
@@ -145,52 +252,69 @@ void MyTelegramAuth::verifyConfirmationCode(const QString& rawCode) {
 }
 
 void MyTelegramAuth::fetchAppsPage() {
-    m_statusText = QStringLiteral("Получаем твои api_id и api_hash с my.telegram.org/apps...");
+    m_statusText = QStringLiteral("Читаем API ключи с my.telegram.org/apps");
     emit changed();
 
+    qInfo() << "[web-auth] GET /apps";
     QNetworkRequest req(QUrl(QStringLiteral("https://my.telegram.org/apps")));
-    req.setRawHeader("Referer", "https://my.telegram.org/");
-    req.setRawHeader("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) RevolverTG/0.1");
-    req.setTransferTimeout(15000);
+    prepareRequest(req, QStringLiteral("https://my.telegram.org/"), false);
 
     auto* reply = m_nam.get(req);
+    trackReply(reply, 12000, QStringLiteral("Не удалось дождаться страницы my.telegram.org/apps"));
+
     connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        m_watchdog.stop();
+        if (m_activeReply == reply) m_activeReply = nullptr;
+        int httpCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        QUrl finalUrl = reply->url();
+        QByteArray body = reply->readAll();
+        auto err = reply->error();
+        QString errStr = reply->errorString();
         reply->deleteLater();
-        QString html = QString::fromUtf8(reply->readAll());
-        if (reply->error() != QNetworkReply::NoError) {
-            setError(QStringLiteral("Не удалось открыть my.telegram.org/apps: ") + reply->errorString());
+
+        qInfo() << "[web-auth] GET /apps HTTP" << httpCode << "finalUrl=" << finalUrl.toString() << "len=" << body.size();
+
+        if (err != QNetworkReply::NoError && body.isEmpty()) {
+            setError(QStringLiteral("Ошибка загрузки my.telegram.org/apps: ") + errStr, true);
             return;
         }
+        if (finalUrl.path().startsWith("/auth")) {
+            m_step = "code_sent";
+            m_statusText = QStringLiteral("Сессия не подтвердилась — проверь код и попробуй ещё раз");
+            emit changed();
+            return;
+        }
+
+        QString html = QString::fromUtf8(body);
         int apiId = 0;
         QString apiHash;
         if (tryParseCredentials(html, apiId, apiHash)) {
             m_step = "done";
-            m_statusText = QStringLiteral("Готово! Получены личные API ключи — подключаем Telegram MTProto...");
+            m_statusText = QStringLiteral("API ключи получены. Подключаем Telegram");
+            qInfo() << "[web-auth] credentials obtained, api_id=" << apiId;
             emit changed();
             emit credentialsObtained(apiId, apiHash, m_phone);
             return;
         }
+
         QString createHash = parseCreateHash(html);
         if (!createHash.isEmpty()) {
             createAppWithHash(createHash);
             return;
         }
-        setError(QStringLiteral("Не удалось автоматически получить api_id/api_hash. Код мог не подойти или my.telegram.org обновил страницу — открой my.telegram.org/apps."));
+
+        setError(QStringLiteral("Не удалось прочитать api_id и api_hash автоматически. Открой my.telegram.org/apps и вставь их во вкладке API ID"), true);
     });
 }
 
 void MyTelegramAuth::createAppWithHash(const QString& hash) {
     m_step = "creating_app";
-    m_statusText = QStringLiteral("Создаём твоё личное приложение RevolverTG на my.telegram.org...");
+    m_statusText = QStringLiteral("Создаём приложение RevolverTG на my.telegram.org");
     emit changed();
 
-    QNetworkRequest req(QUrl(QStringLiteral("https://my.telegram.org/apps/create")));
-    req.setHeader(QNetworkRequest::ContentTypeHeader, "application/x-www-form-urlencoded; charset=UTF-8");
-    req.setRawHeader("Origin", "https://my.telegram.org");
-    req.setRawHeader("Referer", "https://my.telegram.org/apps");
-    req.setRawHeader("X-Requested-With", "XMLHttpRequest");
-    req.setRawHeader("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) RevolverTG/0.1");
-    req.setTransferTimeout(15000);
+    qInfo() << "[web-auth] POST /apps/create";
+    QNetworkRequest req(QUrl(QStringLiteral("https://my.telegram.org/apps/create?_newapp=1")));
+    prepareRequest(req, QStringLiteral("https://my.telegram.org/apps"), true);
 
     QUrlQuery q;
     q.addQueryItem("hash", hash);
@@ -198,35 +322,43 @@ void MyTelegramAuth::createAppWithHash(const QString& hash) {
     q.addQueryItem("app_shortname", "revolvertg");
     q.addQueryItem("app_url", "https://github.com/ivansedlyar0-star/TG_newMODE");
     q.addQueryItem("app_platform", "desktop");
-    q.addQueryItem("app_desc", "Custom desktop Telegram theme client");
+    q.addQueryItem("app_desc", "Custom desktop Telegram client");
 
     auto* reply = m_nam.post(req, q.toString(QUrl::FullyEncoded).toUtf8());
+    trackReply(reply, 12000, QStringLiteral("Создание приложения на my.telegram.org зависло"));
+
     connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        m_watchdog.stop();
+        if (m_activeReply == reply) m_activeReply = nullptr;
+        int httpCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        QByteArray body = reply->readAll();
         reply->deleteLater();
-        QString body = QString::fromUtf8(reply->readAll()).trimmed();
-        if (reply->error() != QNetworkReply::NoError) {
-            setError(QStringLiteral("Ошибка создания приложения на my.telegram.org: ") + reply->errorString());
+
+        qInfo() << "[web-auth] /apps/create HTTP" << httpCode << "len=" << body.size();
+        QString serverMsg = extractServerError(body);
+        if (httpCode >= 400 || serverMsg.compare("ERROR", Qt::CaseInsensitive) == 0) {
+            setError(
+                !serverMsg.isEmpty() && serverMsg.compare("ERROR", Qt::CaseInsensitive) != 0
+                    ? (QStringLiteral("my.telegram.org: ") + serverMsg)
+                    : QStringLiteral("my.telegram.org отклонил автосоздание. Открой портал, создай приложение вручную и вставь API ID и Hash"),
+                true
+            );
             return;
         }
-        if (body.compare("ERROR", Qt::CaseInsensitive) == 0) {
-            setError(QStringLiteral("my.telegram.org отклонил авто-создание приложения (частая защита Telegram). Нажми «Открыть my.telegram.org» и скопируй api_id/api_hash вручную."));
-            return;
-        }
-        // Re-fetch /apps to read newly created api_id and api_hash
         fetchAppsPage();
     });
 }
 
 bool MyTelegramAuth::tryParseCredentials(const QString& html, int& outApiId, QString& outApiHash) const {
-    // Support both classic my.telegram.org layout and refreshed 2026 DOM
     QRegularExpression idPatterns[] = {
-        QRegularExpression(R"re(app_api_id[\s\S]{0,180}?(\d{5,12}))re"),
-        QRegularExpression(R"re(api_id[\s\S]{0,120}?<strong>\s*(\d{5,12})\s*</strong>)re"),
-        QRegularExpression(R"re(api_id[\s\S]{0,120}?value=["'](\d{5,12})["'])re"),
+        QRegularExpression(R"re(app_api_id[\s\S]{0,200}?(\d{5,12}))re"),
+        QRegularExpression(R"re(api_id[\s\S]{0,140}?<strong>\s*(\d{5,12})\s*</strong>)re"),
+        QRegularExpression(R"re(api_id[\s\S]{0,140}?value=["'](\d{5,12})["'])re"),
+        QRegularExpression(R"re(api_id["']?\s*[:=]\s*["']?(\d{5,12}))re"),
     };
     QRegularExpression hashPatterns[] = {
-        QRegularExpression(R"re(app_api_hash[\s\S]{0,200}?([0-9a-fA-F]{32}))re"),
-        QRegularExpression(R"re(api_hash[\s\S]{0,160}?([0-9a-fA-F]{32}))re"),
+        QRegularExpression(R"re(app_api_hash[\s\S]{0,220}?([0-9a-fA-F]{32}))re"),
+        QRegularExpression(R"re(api_hash[\s\S]{0,180}?([0-9a-fA-F]{32}))re"),
     };
 
     outApiId = 0;

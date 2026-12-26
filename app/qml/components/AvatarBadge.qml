@@ -3,9 +3,9 @@ import QtQuick.Effects
 
 Item {
     id: root
-    property real size: 46
+    property real size: 40
     property string avatarPath: ""
-    property string avatarColor: "#5E81AC"
+    property string avatarColor: "#3a3f4b"
     property string initials: "?"
     property string ringStyle: "none" // "none" | "solid" | "glow" | "spin"
     property string ringColor: theme.accentColor
@@ -17,56 +17,36 @@ Item {
     width: size
     height: size
 
-    // Halo ring (solid / glow / spinning gradient)
+    // Restrained ring (only when user explicitly enables ringStyle in profile settings)
     Rectangle {
         anchors.centerIn: parent
-        width: root.size + (root.ringStyle === "none" ? 0 : 6)
+        width: root.size + (root.ringStyle === "none" ? 0 : 4)
         height: width
         radius: width / 2
         visible: root.ringStyle !== "none"
         color: "transparent"
-        border.width: root.ringStyle === "solid" ? 2 : (root.ringStyle === "glow" ? 2.5 : 0)
-        border.color: theme.colorWithAlpha(root.ringColor, root.ringStyle === "glow" ? 0.88 : 0.82)
-
-        Rectangle {
-            anchors.fill: parent
-            radius: width / 2
-            visible: root.ringStyle === "spin"
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: root.ringColor }
-                GradientStop { position: 0.5; color: theme.accentSecondary }
-                GradientStop { position: 1.0; color: "#FFFFFF" }
-            }
-            RotationAnimation on rotation {
-                running: parent.visible && theme.animationsEnabled
-                from: 0; to: 360; duration: 3200; loops: Animation.Infinite
-            }
-        }
+        border.width: root.ringStyle === "none" ? 0 : 1.5
+        border.color: theme.colorWithAlpha(root.ringColor, root.ringStyle === "glow" ? 0.72 : 0.55)
     }
 
-    // Crisp circular gradient initials (ZERO offscreen FBO texture allocated when no image!)
+    // Matte solid initials circle (no gradient orbs, no offscreen mask FBO)
     Rectangle {
         anchors.centerIn: parent
         width: root.size
         height: root.size
         radius: width / 2
         visible: !root.hasImage
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: Qt.lighter(root.avatarColor, 1.24) }
-            GradientStop { position: 1.0; color: Qt.darker(root.avatarColor, 1.16) }
-        }
+        color: root.avatarColor
         Text {
             anchors.centerIn: parent
             text: root.initials
-            color: "#FFFFFF"
+            color: "#ededed"
             font.family: theme.fontFamily
-            font.pixelSize: Math.max(11, Math.round(root.size * 0.35))
-            font.weight: Font.DemiBold
+            font.pixelSize: Math.max(11, Math.round(root.size * 0.34))
+            font.weight: Font.Medium
         }
     }
 
-    // Masked photo loader — ONLY instantiated when an actual avatar image file exists!
     Loader {
         anchors.centerIn: parent
         width: root.size
@@ -102,16 +82,16 @@ Item {
         }
     }
 
-    // Live mod-user indicator spark dot
+    // Signature quiet sync indicator dot for mod users (no glow)
     Rectangle {
-        width: Math.max(9, Math.round(root.size * 0.21))
-        height: width
-        radius: width / 2
+        width: 8
+        height: 8
+        radius: 4
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         visible: root.isModUser && root.showModDot
-        color: theme.accentSecondary
-        border.color: "#FFFFFF"
+        color: theme.accentColor
+        border.color: "#141415"
         border.width: 1.5
     }
 }

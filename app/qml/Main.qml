@@ -166,23 +166,24 @@ ApplicationWindow {
     // 5. REAL TELEGRAM LOGIN / API SETUP OVERLAY
     LoginOverlay {}
 
-    // 6. TOAST NOTIFICATION PILL
-    GlassPanel {
+    // 6. Quiet toast notification
+    Rectangle {
         visible: tg.statusToast.length > 0
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 24
-        width: Math.min(parent.width - 40, toastTxt.implicitWidth + 32)
+        anchors.bottomMargin: 20
+        width: Math.min(parent.width - 32, toastTxt.implicitWidth + 24)
         height: 36
-        radius: 18
-        baseColor: "#141826"
-        glassOpacity: 0.85
+        radius: 8
+        color: Qt.rgba(0.086, 0.086, 0.094, 0.94)
+        border.color: Qt.rgba(1, 1, 1, 0.10)
+        border.width: 1
         z: 400
         Text {
             id: toastTxt
             anchors.centerIn: parent
             text: tg.statusToast
-            color: "#FFFFFF"
+            color: "#ededed"
             font.family: theme.fontFamily
             font.pixelSize: 12
         }

@@ -7,6 +7,7 @@
     </qresource>
     <qresource prefix="/qml">
         <file alias="Main.qml">qml/Main.qml</file>
+        <file alias="components/Icon.qml">qml/components/Icon.qml</file>
         <file alias="components/MediaLayer.qml">qml/components/MediaLayer.qml</file>
         <file alias="components/GlassPanel.qml">qml/components/GlassPanel.qml</file>
         <file alias="components/AvatarBadge.qml">qml/components/AvatarBadge.qml</file>
