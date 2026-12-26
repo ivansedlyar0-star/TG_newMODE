@@ -1,5 +1,6 @@
 #include "chatmodel.h"
 #include "messagemodel.h"
+#include "mytelegramauth.h"
 #include "perfmonitor.h"
 #include "qrprovider.h"
 #include "syncclient.h"
@@ -61,8 +62,14 @@ int main(int argc, char* argv[]) {
     ChatModel chatModel;
     MessageModel messageModel;
     TgBridge bridge(dataDir, &chatModel, &messageModel);
+    MyTelegramAuth webAuth;
     SyncClient syncClient(&bridge);
     syncClient.setServerUrl(theme.syncServerUrl());
+
+    QObject::connect(&webAuth, &MyTelegramAuth::credentialsObtained, &bridge,
+                     [&](int apiId, const QString& apiHash, const QString& phone) {
+        bridge.saveApiCredentialsAndPhone(apiId, apiHash, phone);
+    });
 
     QObject::connect(&theme, &ThemeEngine::syncConfigChanged, &syncClient, [&]() {
         syncClient.setServerUrl(theme.syncServerUrl());
@@ -104,6 +111,7 @@ int main(int argc, char* argv[]) {
     ctx->setContextProperty("chatModel", &chatModel);
     ctx->setContextProperty("messageModel", &messageModel);
     ctx->setContextProperty("tg", &bridge);
+    ctx->setContextProperty("webAuth", &webAuth);
     ctx->setContextProperty("syncClient", &syncClient);
     ctx->setContextProperty("perf", &perf);
     ctx->setContextProperty("initialOpenProfile", !argProfileOpen.isEmpty());

@@ -25,6 +25,8 @@ add_executable(RevolverTG
     src/syncclient.h
     src/tgbridge.cpp
     src/tgbridge.h
+    src/mytelegramauth.cpp
+    src/mytelegramauth.h
     src/qrprovider.cpp
     src/qrprovider.h
     resources.qrc

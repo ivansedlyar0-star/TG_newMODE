@@ -73,6 +73,11 @@ void TgBridge::saveApiCredentials(int apiId, const QString& apiHash) {
     connectTelegram();
 }
 
+void TgBridge::saveApiCredentialsAndPhone(int apiId, const QString& apiHash, const QString& phone) {
+    m_pendingAutoPhone = phone.trimmed();
+    saveApiCredentials(apiId, apiHash);
+}
+
 void TgBridge::sendJsonCommand(const QJsonObject& obj) {
     if (!m_handle) return;
     QByteArray payload = QJsonDocument(obj).toJson(QJsonDocument::Compact);
@@ -302,7 +307,12 @@ void TgBridge::onRawCoreEvent(const QByteArray& json) {
             emit meChanged();
         }
         emit authChanged();
-        if (m_authState == "ready") {
+        if (m_authState == "need_phone" && !m_pendingAutoPhone.isEmpty()) {
+            QString ph = m_pendingAutoPhone;
+            m_pendingAutoPhone.clear();
+            submitPhone(ph);
+        } else if (m_authState == "ready") {
+            m_pendingAutoPhone.clear();
             sendJsonCommand({{"cmd", "load_dialogs"}, {"limit", 250}});
             sendJsonCommand({{"cmd", "load_folders"}});
         }

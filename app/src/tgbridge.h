@@ -43,6 +43,7 @@ public:
     QString statusToast() const { return m_toast; }
 
     Q_INVOKABLE void saveApiCredentials(int apiId, const QString& apiHash);
+    Q_INVOKABLE void saveApiCredentialsAndPhone(int apiId, const QString& apiHash, const QString& phone);
     Q_INVOKABLE void connectTelegram();
     Q_INVOKABLE void submitPhone(const QString& phone);
     Q_INVOKABLE void submitCode(const QString& code);
@@ -100,6 +101,7 @@ private:
     bool m_previewMode = false;
     int m_apiId = 0;
     QString m_apiHash;
+    QString m_pendingAutoPhone;
     QVariantMap m_me;
     qint64 m_activeChatId = 0;
     QVariantMap m_viewedProfile;
