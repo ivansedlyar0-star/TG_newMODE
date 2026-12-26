@@ -153,7 +153,7 @@ Item {
                     anchors.right: parent.right
                     anchors.top: parent.top
                     anchors.margins: 12
-                    width: 32; height: 32; radius: 8
+                    width: 32; height: 32; radius: Math.min(16, theme.controlRadius)
                     color: gearM.containsMouse ? Qt.rgba(0.08, 0.08, 0.09, 0.72) : Qt.rgba(0.08, 0.08, 0.09, 0.48)
                     border.color: Qt.rgba(1, 1, 1, 0.14); border.width: 1
                     Icon {
@@ -320,7 +320,7 @@ Item {
                         visible: !root.isSelf
                         Layout.fillWidth: true
                         Layout.preferredHeight: 36
-                        radius: 8
+                        radius: Math.min(18, theme.controlRadius)
                         color: "#ededed"
                         Text { anchors.centerIn: parent; text: "Написать"; color: "#141415"; font.family: theme.fontFamily; font.pixelSize: 13; font.weight: Font.Medium }
                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { root.messageUser(root.uid); root.closed() } }
@@ -330,9 +330,9 @@ Item {
                         visible: !root.isSelf && root.hasSynced && Boolean(root.synced.theme_json)
                         Layout.fillWidth: true
                         Layout.preferredHeight: 36
-                        radius: 8
-                        color: Qt.rgba(1, 1, 1, 0.10)
-                        border.color: Qt.rgba(1, 1, 1, 0.14); border.width: 1
+                        radius: Math.min(18, theme.controlRadius)
+                        color: Qt.rgba(1, 1, 1, 0.12)
+                        border.color: Qt.rgba(1, 1, 1, 0.16); border.width: 1
                         Text { anchors.centerIn: parent; text: "Применить тему"; color: "#ededed"; font.family: theme.fontFamily; font.pixelSize: 12; font.weight: Font.Medium }
                         MouseArea {
                             anchors.fill: parent; cursorShape: Qt.PointingHandCursor
@@ -347,7 +347,7 @@ Item {
                         visible: root.isSelf
                         Layout.fillWidth: true
                         Layout.preferredHeight: 36
-                        radius: 8
+                        radius: Math.min(18, theme.controlRadius)
                         color: "#ededed"
                         Text { anchors.centerIn: parent; text: "Настроить"; color: "#141415"; font.family: theme.fontFamily; font.pixelSize: 13; font.weight: Font.Medium }
                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { root.closed(); root.openSettings() } }
@@ -357,9 +357,9 @@ Item {
                         visible: root.isSelf
                         Layout.fillWidth: true
                         Layout.preferredHeight: 36
-                        radius: 8
-                        color: Qt.rgba(1, 1, 1, 0.10)
-                        border.color: Qt.rgba(1, 1, 1, 0.14); border.width: 1
+                        radius: Math.min(18, theme.controlRadius)
+                        color: Qt.rgba(1, 1, 1, 0.12)
+                        border.color: Qt.rgba(1, 1, 1, 0.16); border.width: 1
                         Row {
                             anchors.centerIn: parent; spacing: 6
                             Icon { name: "upload"; size: 14; color: "#ededed"; anchors.verticalCenter: parent.verticalCenter }

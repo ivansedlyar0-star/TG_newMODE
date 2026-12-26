@@ -121,9 +121,63 @@ void ThemeEngine::setChatContainerRadius(double v) {
     m_chatContainerRadius = v;
     emit changed();
 }
+void ThemeEngine::setColorScheme(const QString& v) {
+    QString n = (v == "light") ? "light" : "dark";
+    if (m_colorScheme == n) return;
+    m_colorScheme = n;
+    if (n == "light") {
+        m_panelColor = "#f4f6fb";
+        m_panelBorderColor = "#ffffff";
+        m_textPrimary = "#141418";
+        m_textSecondary = "#4e515c";
+        m_bubbleInColor = "#f5f6fa";
+        m_bubbleTextInColor = "#141418";
+        m_bubbleOutColor = "#181a22";
+        m_bubbleTextOutColor = "#f5f6fa";
+        if (m_wallpaperDim > 0.08) m_wallpaperDim = 0.04;
+    } else {
+        m_panelColor = "#181a20";
+        m_panelBorderColor = "#ededed";
+        m_textPrimary = "#ededed";
+        m_textSecondary = "#a9aebc";
+        m_bubbleInColor = "#181a22";
+        m_bubbleTextInColor = "#ededed";
+        m_bubbleOutColor = "#eef1f7";
+        m_bubbleTextOutColor = "#14161d";
+        if (m_wallpaperDim < 0.08) m_wallpaperDim = 0.14;
+    }
+    emit changed();
+}
+void ThemeEngine::toggleColorScheme() {
+    setColorScheme(isLight() ? "dark" : "light");
+    save();
+}
 void ThemeEngine::setGlobalBlurEnabled(bool v) {
     if (m_globalBlurEnabled == v) return;
     m_globalBlurEnabled = v;
+    emit changed();
+}
+void ThemeEngine::setLiquidGlassEnabled(bool v) {
+    if (m_liquidGlassEnabled == v) return;
+    m_liquidGlassEnabled = v;
+    emit changed();
+}
+void ThemeEngine::setGlassHighlight(double v) {
+    v = std::clamp(v, 0.0, 1.0);
+    if (qFuzzyCompare(m_glassHighlight, v)) return;
+    m_glassHighlight = v;
+    emit changed();
+}
+void ThemeEngine::setGlassRefraction(double v) {
+    v = std::clamp(v, 0.0, 1.0);
+    if (qFuzzyCompare(m_glassRefraction, v)) return;
+    m_glassRefraction = v;
+    emit changed();
+}
+void ThemeEngine::setControlRadius(double v) {
+    v = std::clamp(v, 4.0, 32.0);
+    if (qFuzzyCompare(m_controlRadius, v)) return;
+    m_controlRadius = v;
     emit changed();
 }
 void ThemeEngine::setPanelColor(const QString& v) {
@@ -412,7 +466,12 @@ void ThemeEngine::applyPreset(const QString& presetId) {
         m_panelBlur = 24.0;
         m_panelBorderColor = "#ededed";
         m_panelBorderWidth = 1.0;
-        m_panelRadius = 16.0;
+        m_panelRadius = 18.0;
+        m_controlRadius = 18.0;
+        m_colorScheme = "dark";
+        m_liquidGlassEnabled = true;
+        m_glassHighlight = 0.72;
+        m_glassRefraction = 0.58;
         m_accentColor = "#e4a8c4";
         m_accentSecondary = "#a1a1a6";
         m_textPrimary = "#ededed";
@@ -425,11 +484,136 @@ void ThemeEngine::applyPreset(const QString& presetId) {
         m_bubbleTextOutColor = "#141415";
         m_bubbleBorderColor = "#ededed";
         m_bubbleBorderWidth = 0.5;
-        m_bubbleRadius = 12.0;
+        m_bubbleRadius = 16.0;
         m_bubbleBlurEnabled = false;
         m_replyAccentColor = "#e4a8c4";
+    } else if (presetId == "liquid_light") {
+        m_activePresetName = "Liquid Glass Light";
+        m_colorScheme = "light";
+        m_layoutMode = "revolver";
+        m_revolverCurve = 52.0;
+        m_revolverScaleTaper = 0.12;
+        m_revolverTilt = 7.0;
+        m_revolverCardHeight = 92.0;
+        m_revolverRadius = 46.0;
+        m_revolverSpacing = 10.0;
+        m_wallpaperUrl = "qrc:/presets/sakura_bg.jpg";
+        m_wallpaperKind = "image";
+        m_wallpaperDim = 0.0;
+        m_wallpaperBlur = 10.0;
+        m_shaderStyle = "none";
+        m_chatBackdropUrl = "";
+        m_chatBackdropOpacity = 0.0;
+        m_chatContainerRadius = 30.0;
+        m_globalBlurEnabled = true;
+        m_liquidGlassEnabled = true;
+        m_glassHighlight = 0.92;
+        m_glassRefraction = 0.82;
+        m_panelColor = "#f6f8fc";
+        m_panelOpacity = 0.36;
+        m_panelBlur = 32.0;
+        m_panelBorderColor = "#ffffff";
+        m_panelBorderWidth = 1.0;
+        m_panelRadius = 26.0;
+        m_controlRadius = 24.0;
+        m_accentColor = "#2a6ef4";
+        m_accentSecondary = "#6b7280";
+        m_textPrimary = "#141418";
+        m_textSecondary = "#424652";
+        m_bubbleInColor = "#ffffff";
+        m_bubbleInOpacity = 0.56;
+        m_bubbleOutColor = "#14161e";
+        m_bubbleOutOpacity = 0.86;
+        m_bubbleTextInColor = "#141418";
+        m_bubbleTextOutColor = "#f7f8fc";
+        m_bubbleBorderColor = "#ffffff";
+        m_bubbleBorderWidth = 0.8;
+        m_bubbleRadius = 20.0;
+        m_bubbleBlurEnabled = false;
+        m_replyAccentColor = "#2a6ef4";
+    } else if (presetId == "liquid_dark") {
+        m_activePresetName = "Liquid Glass Dark";
+        m_colorScheme = "dark";
+        m_layoutMode = "revolver";
+        m_revolverCurve = 54.0;
+        m_revolverScaleTaper = 0.13;
+        m_revolverTilt = 8.0;
+        m_revolverCardHeight = 92.0;
+        m_revolverRadius = 46.0;
+        m_revolverSpacing = 10.0;
+        m_wallpaperUrl = "qrc:/presets/rei_bg.jpg";
+        m_wallpaperKind = "image";
+        m_wallpaperDim = 0.10;
+        m_wallpaperBlur = 8.0;
+        m_shaderStyle = "none";
+        m_chatBackdropUrl = "qrc:/presets/chat_glass_art.jpg";
+        m_chatBackdropOpacity = 0.42;
+        m_chatContainerRadius = 30.0;
+        m_globalBlurEnabled = true;
+        m_liquidGlassEnabled = true;
+        m_glassHighlight = 0.90;
+        m_glassRefraction = 0.80;
+        m_panelColor = "#181a24";
+        m_panelOpacity = 0.34;
+        m_panelBlur = 32.0;
+        m_panelBorderColor = "#ffffff";
+        m_panelBorderWidth = 1.0;
+        m_panelRadius = 26.0;
+        m_controlRadius = 24.0;
+        m_accentColor = "#9db4dc";
+        m_accentSecondary = "#a1a1a6";
+        m_textPrimary = "#f4f6fb";
+        m_textSecondary = "#c2c9d6";
+        m_bubbleInColor = "#181b26";
+        m_bubbleInOpacity = 0.48;
+        m_bubbleOutColor = "#f2f5fb";
+        m_bubbleOutOpacity = 0.86;
+        m_bubbleTextInColor = "#f4f6fb";
+        m_bubbleTextOutColor = "#14161d";
+        m_bubbleBorderColor = "#ffffff";
+        m_bubbleBorderWidth = 0.8;
+        m_bubbleRadius = 20.0;
+        m_bubbleBlurEnabled = false;
+        m_replyAccentColor = "#9db4dc";
+    } else if (presetId == "snow") {
+        m_activePresetName = "Snow Light";
+        m_colorScheme = "light";
+        m_layoutMode = "classic";
+        m_wallpaperUrl = "";
+        m_wallpaperKind = "shader";
+        m_wallpaperDim = 0.0;
+        m_wallpaperBlur = 0.0;
+        m_shaderStyle = "none";
+        m_chatBackdropUrl = "";
+        m_chatBackdropOpacity = 0.0;
+        m_chatContainerRadius = 18.0;
+        m_globalBlurEnabled = false;
+        m_liquidGlassEnabled = false;
+        m_panelColor = "#f4f5f8";
+        m_panelOpacity = 0.96;
+        m_panelBlur = 12.0;
+        m_panelBorderColor = "#141418";
+        m_panelBorderWidth = 1.0;
+        m_panelRadius = 16.0;
+        m_controlRadius = 10.0;
+        m_accentColor = "#2a6ef4";
+        m_accentSecondary = "#6b7280";
+        m_textPrimary = "#141418";
+        m_textSecondary = "#5a5e6b";
+        m_bubbleInColor = "#e7e9f0";
+        m_bubbleInOpacity = 1.0;
+        m_bubbleOutColor = "#141418";
+        m_bubbleOutOpacity = 1.0;
+        m_bubbleTextInColor = "#141418";
+        m_bubbleTextOutColor = "#f7f8fb";
+        m_bubbleBorderColor = "#141418";
+        m_bubbleBorderWidth = 0.0;
+        m_bubbleRadius = 14.0;
+        m_bubbleBlurEnabled = false;
+        m_replyAccentColor = "#2a6ef4";
     } else if (presetId == "transparent") {
         m_activePresetName = "Прозрачные баблы";
+        m_colorScheme = "dark";
         m_layoutMode = "classic";
         m_wallpaperUrl = "qrc:/presets/sakura_bg.jpg";
         m_wallpaperKind = "image";
@@ -438,12 +622,16 @@ void ThemeEngine::applyPreset(const QString& presetId) {
         m_shaderStyle = "none";
         m_chatBackdropUrl = "";
         m_chatBackdropOpacity = 0.0;
+        m_liquidGlassEnabled = true;
+        m_glassHighlight = 0.68;
+        m_glassRefraction = 0.50;
         m_panelColor = "#141416";
-        m_panelOpacity = 0.62;
+        m_panelOpacity = 0.52;
         m_panelBlur = 28.0;
         m_panelBorderColor = "#ededed";
         m_panelBorderWidth = 1.0;
-        m_panelRadius = 16.0;
+        m_panelRadius = 18.0;
+        m_controlRadius = 18.0;
         m_accentColor = "#ededed";
         m_accentSecondary = "#a1a1a6";
         m_textPrimary = "#ededed";
@@ -456,11 +644,12 @@ void ThemeEngine::applyPreset(const QString& presetId) {
         m_bubbleTextOutColor = "#ffffff";
         m_bubbleBorderColor = "#ededed";
         m_bubbleBorderWidth = 0.5;
-        m_bubbleRadius = 12.0;
+        m_bubbleRadius = 16.0;
         m_bubbleBlurEnabled = false;
         m_replyAccentColor = "#ededed";
     } else if (presetId == "obsidian") {
         m_activePresetName = "Obsidian Aurora";
+        m_colorScheme = "dark";
         m_layoutMode = "revolver";
         m_revolverCurve = 56.0;
         m_revolverScaleTaper = 0.14;
@@ -474,12 +663,14 @@ void ThemeEngine::applyPreset(const QString& presetId) {
         m_chatBackdropOpacity = 0.0;
         m_chatContainerRadius = 20.0;
         m_globalBlurEnabled = true;
+        m_liquidGlassEnabled = false;
         m_panelColor = "#141416";
         m_panelOpacity = 0.72;
         m_panelBlur = 28.0;
         m_panelBorderColor = "#ededed";
         m_panelBorderWidth = 1.0;
         m_panelRadius = 16.0;
+        m_controlRadius = 8.0;
         m_accentColor = "#ededed";
         m_accentSecondary = "#4cc38a";
         m_textPrimary = "#ededed";
@@ -497,6 +688,7 @@ void ThemeEngine::applyPreset(const QString& presetId) {
         m_replyAccentColor = "#a1a1a6";
     } else if (presetId == "cyber") {
         m_activePresetName = "Cyber Grid";
+        m_colorScheme = "dark";
         m_layoutMode = "revolver";
         m_revolverCurve = 64.0;
         m_revolverScaleTaper = 0.16;
@@ -510,12 +702,14 @@ void ThemeEngine::applyPreset(const QString& presetId) {
         m_chatBackdropOpacity = 0.0;
         m_chatContainerRadius = 16.0;
         m_globalBlurEnabled = true;
+        m_liquidGlassEnabled = false;
         m_panelColor = "#141416";
         m_panelOpacity = 0.70;
         m_panelBlur = 20.0;
         m_panelBorderColor = "#ededed";
         m_panelBorderWidth = 1.0;
         m_panelRadius = 16.0;
+        m_controlRadius = 8.0;
         m_accentColor = "#4cc38a";
         m_accentSecondary = "#a1a1a6";
         m_textPrimary = "#ededed";
@@ -532,8 +726,9 @@ void ThemeEngine::applyPreset(const QString& presetId) {
         m_bubbleBlurEnabled = false;
         m_replyAccentColor = "#4cc38a";
     } else {
-        // Default: "rei" (calm slate-blue frosted glass matching Reference 1 without glow slop!)
+        // Default: "rei" (calm slate-blue Liquid Glass matching Reference 1)
         m_activePresetName = "Rei Glass";
+        m_colorScheme = "dark";
         m_layoutMode = "revolver";
         m_revolverCurve = 52.0;
         m_revolverScaleTaper = 0.14;
@@ -547,28 +742,32 @@ void ThemeEngine::applyPreset(const QString& presetId) {
         m_wallpaperBlur = 0.0;
         m_shaderStyle = "none";
         m_chatBackdropUrl = "qrc:/presets/chat_glass_art.jpg";
-        m_chatBackdropOpacity = 0.82;
+        m_chatBackdropOpacity = 0.72;
         m_chatContainerRadius = 28.0;
         m_globalBlurEnabled = true;
+        m_liquidGlassEnabled = true;
+        m_glassHighlight = 0.78;
+        m_glassRefraction = 0.68;
         m_panelColor = "#1c1f26";
-        m_panelOpacity = 0.62;
-        m_panelBlur = 22.0;
+        m_panelOpacity = 0.44;
+        m_panelBlur = 24.0;
         m_panelBorderColor = "#ededed";
         m_panelBorderWidth = 1.0;
-        m_panelRadius = 16.0;
+        m_panelRadius = 22.0;
+        m_controlRadius = 18.0;
         m_accentColor = "#9db4dc";
         m_accentSecondary = "#a1a1a6";
         m_textPrimary = "#ededed";
         m_textSecondary = "#c2c9d6";
         m_bubbleInColor = "#191c24";
-        m_bubbleInOpacity = 0.62;
+        m_bubbleInOpacity = 0.56;
         m_bubbleOutColor = "#eef1f7";
-        m_bubbleOutOpacity = 0.82;
+        m_bubbleOutOpacity = 0.84;
         m_bubbleTextInColor = "#ededed";
         m_bubbleTextOutColor = "#14161d";
         m_bubbleBorderColor = "#ededed";
         m_bubbleBorderWidth = 0.5;
-        m_bubbleRadius = 12.0;
+        m_bubbleRadius = 18.0;
         m_bubbleBlurEnabled = false;
         m_replyAccentColor = "#9db4dc";
     }
@@ -579,6 +778,7 @@ void ThemeEngine::applyPreset(const QString& presetId) {
 QJsonObject ThemeEngine::themeToJson() const {
     return {
         {"activePresetName", m_activePresetName},
+        {"colorScheme", m_colorScheme},
         {"layoutMode", m_layoutMode},
         {"revolverCurve", m_revolverCurve},
         {"revolverScaleTaper", m_revolverScaleTaper},
@@ -598,6 +798,10 @@ QJsonObject ThemeEngine::themeToJson() const {
         {"chatBackdropOpacity", m_chatBackdropOpacity},
         {"chatContainerRadius", m_chatContainerRadius},
         {"globalBlurEnabled", m_globalBlurEnabled},
+        {"liquidGlassEnabled", m_liquidGlassEnabled},
+        {"glassHighlight", m_glassHighlight},
+        {"glassRefraction", m_glassRefraction},
+        {"controlRadius", m_controlRadius},
         {"panelColor", m_panelColor},
         {"panelOpacity", m_panelOpacity},
         {"panelBlur", m_panelBlur},
@@ -663,6 +867,8 @@ void ThemeEngine::applyThemeJson(const QJsonObject& o, bool includeProfile, bool
     };
 
     str("activePresetName", m_activePresetName);
+    str("colorScheme", m_colorScheme);
+    if (m_colorScheme != "light") m_colorScheme = "dark";
     str("layoutMode", m_layoutMode);
     dbl("revolverCurve", m_revolverCurve);
     dbl("revolverScaleTaper", m_revolverScaleTaper);
@@ -682,6 +888,10 @@ void ThemeEngine::applyThemeJson(const QJsonObject& o, bool includeProfile, bool
     dbl("chatBackdropOpacity", m_chatBackdropOpacity);
     dbl("chatContainerRadius", m_chatContainerRadius);
     bl("globalBlurEnabled", m_globalBlurEnabled);
+    bl("liquidGlassEnabled", m_liquidGlassEnabled);
+    dbl("glassHighlight", m_glassHighlight);
+    dbl("glassRefraction", m_glassRefraction);
+    dbl("controlRadius", m_controlRadius);
     str("panelColor", m_panelColor);
     dbl("panelOpacity", m_panelOpacity);
     dbl("panelBlur", m_panelBlur);

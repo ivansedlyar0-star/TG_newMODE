@@ -2,8 +2,8 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// Quiet architectural sidebar (4px grid, nested radii, monochrome line icons,
-// inline folder creation, swap side button, AvatarBadge frames, StatusBadge).
+// Adaptive Liquid Glass / matte sidebar: rounded controlRadius buttons, Light/Dark theme aware,
+// inline folder creation, swap side button, AvatarBadge frames, StatusBadge.
 Item {
     id: root
     property bool creatingFolder: false
@@ -12,26 +12,31 @@ Item {
     signal profileRequested(var userId)
     signal settingsRequested()
 
-    GlassPanel {
+    Item {
         anchors.fill: parent
-        radius: Math.min(20, theme.panelRadius)
-        baseColor: theme.panelColor
-        glassOpacity: theme.panelOpacity
+
+        GlassPanel {
+            anchors.fill: parent
+            radius: Math.min(28, theme.panelRadius)
+            baseColor: theme.panelColor
+            glassOpacity: theme.panelOpacity
+        }
 
         ColumnLayout {
             anchors.fill: parent
             anchors.margins: 12
             spacing: 10
 
-            // Header: 36px row, compact aligned icons
+            // Header: aligned monochrome buttons matching theme.controlRadius
             RowLayout {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 34
                 spacing: 2
 
                 Rectangle {
-                    Layout.preferredWidth: 28; Layout.preferredHeight: 28; radius: 7
-                    color: menuH.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
+                    Layout.preferredWidth: 28; Layout.preferredHeight: 28
+                    radius: Math.min(14, theme.controlRadius)
+                    color: menuH.containsMouse ? theme.colorWithAlpha(theme.uiBorder, 0.09) : "transparent"
                     scale: menuH.pressed ? 0.94 : 1.0
                     Behavior on color { enabled: theme.animationsEnabled; ColorAnimation { duration: 130; easing.type: Easing.OutCubic } }
                     Behavior on scale { enabled: theme.animationsEnabled; NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
@@ -54,8 +59,9 @@ Item {
                 }
 
                 Rectangle {
-                    Layout.preferredWidth: 28; Layout.preferredHeight: 28; radius: 7
-                    color: swapH.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
+                    Layout.preferredWidth: 28; Layout.preferredHeight: 28
+                    radius: Math.min(14, theme.controlRadius)
+                    color: swapH.containsMouse ? theme.colorWithAlpha(theme.uiBorder, 0.09) : "transparent"
                     scale: swapH.pressed ? 0.94 : 1.0
                     Behavior on color { enabled: theme.animationsEnabled; ColorAnimation { duration: 130; easing.type: Easing.OutCubic } }
                     Behavior on scale { enabled: theme.animationsEnabled; NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
@@ -70,8 +76,9 @@ Item {
                 }
 
                 Rectangle {
-                    Layout.preferredWidth: 28; Layout.preferredHeight: 28; radius: 7
-                    color: revTog.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
+                    Layout.preferredWidth: 28; Layout.preferredHeight: 28
+                    radius: Math.min(14, theme.controlRadius)
+                    color: revTog.containsMouse ? theme.colorWithAlpha(theme.uiBorder, 0.09) : "transparent"
                     scale: revTog.pressed ? 0.94 : 1.0
                     Behavior on color { enabled: theme.animationsEnabled; ColorAnimation { duration: 130; easing.type: Easing.OutCubic } }
                     Behavior on scale { enabled: theme.animationsEnabled; NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
@@ -83,8 +90,9 @@ Item {
                 }
 
                 Rectangle {
-                    Layout.preferredWidth: 28; Layout.preferredHeight: 28; radius: 7
-                    color: setTog.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
+                    Layout.preferredWidth: 28; Layout.preferredHeight: 28
+                    radius: Math.min(14, theme.controlRadius)
+                    color: setTog.containsMouse ? theme.colorWithAlpha(theme.uiBorder, 0.09) : "transparent"
                     scale: setTog.pressed ? 0.94 : 1.0
                     Behavior on color { enabled: theme.animationsEnabled; ColorAnimation { duration: 130; easing.type: Easing.OutCubic } }
                     Behavior on scale { enabled: theme.animationsEnabled; NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
@@ -96,19 +104,21 @@ Item {
                 }
             }
 
-            // Search input (36px, radius 8) with own avatar inside right edge
+            // Search input matching theme.controlRadius with own avatar inside right edge
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 36
-                radius: 8
-                color: Qt.rgba(0.05, 0.05, 0.06, 0.42)
-                border.color: searchInput.activeFocus ? Qt.rgba(1, 1, 1, 0.22) : Qt.rgba(1, 1, 1, 0.09)
+                radius: Math.min(18, theme.controlRadius)
+                color: theme.isLight ? Qt.rgba(0, 0, 0, 0.06) : Qt.rgba(0.05, 0.05, 0.06, 0.36)
+                border.color: searchInput.activeFocus
+                    ? theme.colorWithAlpha(theme.uiBorder, 0.24)
+                    : theme.colorWithAlpha(theme.uiBorder, 0.10)
                 border.width: 1
                 Behavior on border.color { enabled: theme.animationsEnabled; ColorAnimation { duration: 140; easing.type: Easing.OutCubic } }
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: 10
+                    anchors.leftMargin: 12
                     anchors.rightMargin: 6
                     spacing: 8
 
@@ -129,7 +139,7 @@ Item {
                         }
                         Text {
                             visible: searchInput.text.length === 0
-                            text: "Поиск"
+                            text: "Поиск чатов"
                             color: theme.colorWithAlpha(theme.textPrimary, 0.45)
                             font: searchInput.font
                         }
@@ -182,7 +192,7 @@ Item {
                                 id: tabText
                                 anchors.centerIn: parent
                                 text: modelData.title
-                                color: activeTab ? theme.textPrimary : theme.colorWithAlpha(theme.textPrimary, 0.56)
+                                color: activeTab ? theme.textPrimary : theme.colorWithAlpha(theme.textPrimary, 0.54)
                                 font.family: theme.fontFamily
                                 font.pixelSize: 13
                                 font.weight: activeTab ? Font.Medium : Font.Normal
@@ -193,6 +203,7 @@ Item {
                                 anchors.left: parent.left
                                 anchors.right: parent.right
                                 height: activeTab ? 1.5 : 0
+                                radius: 1
                                 color: theme.textPrimary
                                 Behavior on height { enabled: theme.animationsEnabled; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
                             }
@@ -207,8 +218,8 @@ Item {
                     Rectangle {
                         Layout.preferredWidth: 26
                         Layout.preferredHeight: 26
-                        radius: 6
-                        color: addFolderM.containsMouse ? Qt.rgba(1, 1, 1, 0.09) : "transparent"
+                        radius: Math.min(13, theme.controlRadius)
+                        color: addFolderM.containsMouse ? theme.colorWithAlpha(theme.uiBorder, 0.10) : "transparent"
                         Icon {
                             anchors.centerIn: parent
                             name: root.creatingFolder ? "close" : "plus"
@@ -236,7 +247,7 @@ Item {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     height: 1
-                    color: Qt.rgba(1, 1, 1, 0.08)
+                    color: theme.colorWithAlpha(theme.uiBorder, 0.09)
                 }
             }
 
@@ -246,17 +257,17 @@ Item {
                 Layout.preferredHeight: root.creatingFolder ? 34 : 0
                 visible: Layout.preferredHeight > 1
                 opacity: root.creatingFolder ? 1.0 : 0.0
-                radius: 8
-                color: Qt.rgba(0.05, 0.05, 0.06, 0.56)
-                border.color: Qt.rgba(1, 1, 1, 0.14)
+                radius: Math.min(17, theme.controlRadius)
+                color: theme.isLight ? Qt.rgba(0, 0, 0, 0.06) : Qt.rgba(0.05, 0.05, 0.06, 0.56)
+                border.color: theme.colorWithAlpha(theme.uiBorder, 0.14)
                 border.width: 1
                 clip: true
                 Behavior on opacity { enabled: theme.animationsEnabled; NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: 10
-                    anchors.rightMargin: 6
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 5
                     spacing: 6
 
                     TextInput {
@@ -278,9 +289,10 @@ Item {
                     }
 
                     Rectangle {
-                        Layout.preferredWidth: 24; Layout.preferredHeight: 24; radius: 6
-                        color: "#ededed"
-                        Icon { anchors.centerIn: parent; name: "check"; size: 13; color: "#141415" }
+                        Layout.preferredWidth: 24; Layout.preferredHeight: 24
+                        radius: Math.min(12, theme.controlRadius)
+                        color: theme.uiAccentBtnBg
+                        Icon { anchors.centerIn: parent; name: "check"; size: 13; color: theme.uiAccentBtnFg }
                         MouseArea {
                             anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                             onClicked: submitFolder()
@@ -289,7 +301,7 @@ Item {
                 }
             }
 
-            // Virtualized Chat List (uniform 58px rows, 4px spacing, radius 8 active surface step)
+            // Virtualized Chat List
             ListView {
                 id: listView
                 Layout.fillWidth: true
@@ -326,11 +338,11 @@ Item {
 
                     Rectangle {
                         anchors.fill: parent
-                        radius: 8
+                        radius: Math.min(18, Math.max(8, theme.controlRadius * 0.72))
                         color: selected
-                            ? Qt.rgba(1, 1, 1, 0.12)
-                            : (rowMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.06) : "transparent")
-                        border.color: selected ? Qt.rgba(1, 1, 1, 0.10) : "transparent"
+                            ? theme.colorWithAlpha(theme.uiBorder, theme.isLight ? 0.11 : 0.13)
+                            : (rowMouse.containsMouse ? theme.colorWithAlpha(theme.uiBorder, 0.06) : "transparent")
+                        border.color: selected ? theme.colorWithAlpha(theme.uiBorder, 0.12) : "transparent"
                         border.width: 1
                         Behavior on color { enabled: theme.animationsEnabled; ColorAnimation { duration: 130; easing.type: Easing.OutCubic } }
                     }

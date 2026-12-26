@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Effects
 import QtQuick.Window
 import "components"
 
@@ -11,11 +12,15 @@ ApplicationWindow {
     minimumWidth: 820
     minimumHeight: 560
     title: "RevolverTG — TG_newMODE"
-    color: "#111420"
+    color: theme.isLight ? "#eceef4" : "#111420"
 
     property bool profileOpen: initialOpenProfile
     property var profileData: ({})
     property bool settingsOpen: initialOpenSettings
+
+    // Shared backdrop references for zero-overhead single-pass Liquid Glass sampling
+    readonly property alias liquidBackdrop: liquidBackdropTex
+    readonly property alias liquidCoordItem: wallpaperLayer
 
     readonly property bool isRightSidebar: theme.sidebarSide === "right"
     readonly property int gapWidth: theme.layoutMode === "revolver" ? 14 : 10
@@ -64,7 +69,7 @@ ApplicationWindow {
         }
     }
 
-    // Keyboard shortcuts: Ctrl+, settings, Ctrl+L Revolver/Classic, Ctrl+Shift+S swap panel side, Ctrl+F search chat, Esc close modals
+    // Keyboard shortcuts: Ctrl+, settings, Ctrl+L Revolver/Classic, Ctrl+Shift+S swap panel, Ctrl+Shift+T Dark/Light, Ctrl+F search, Esc close
     Item {
         anchors.fill: parent
         focus: true
@@ -82,6 +87,9 @@ ApplicationWindow {
                 theme.sidebarSide = (theme.sidebarSide === "right") ? "left" : "right"
                 theme.save()
                 tg.showToast(theme.sidebarSide === "right" ? "Панель чатов: справа" : "Панель чатов: слева")
+            } else if ((ev.modifiers & Qt.ControlModifier) && (ev.modifiers & Qt.ShiftModifier) && ev.key === Qt.Key_T) {
+                theme.toggleColorScheme()
+                tg.showToast(theme.isLight ? "Светлая тема" : "Тёмная тема")
             } else if ((ev.modifiers & Qt.ControlModifier) && ev.key === Qt.Key_F) {
                 chatView.toggleSearch()
             }
@@ -90,6 +98,7 @@ ApplicationWindow {
 
     // 1. GLOBAL WALLPAPER LAYER (static image / GIF / MP4 / WebM / procedural shader)
     MediaLayer {
+        id: wallpaperLayer
         anchors.fill: parent
         sourceUrl: theme.wallpaperUrl
         kind: theme.wallpaperKind
@@ -97,6 +106,38 @@ ApplicationWindow {
         dimOpacity: theme.wallpaperDim
         blurRadius: theme.wallpaperBlur
         active: win.visibility !== Window.Minimized
+    }
+
+    // Soft bright fallback wash in light mode when no wallpaper/shader is set
+    Rectangle {
+        anchors.fill: parent
+        visible: theme.isLight && theme.wallpaperUrl.length === 0 && (theme.shaderStyle === "none" || theme.shaderStyle.length === 0)
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: "#f3f5fa" }
+            GradientStop { position: 1.0; color: "#e5e9f2" }
+        }
+    }
+
+    // Single shared half-res blurred texture for ALL Liquid Glass panels (ultra-fast 60 FPS!)
+    MultiEffect {
+        id: sharedBlurEffect
+        anchors.fill: parent
+        source: wallpaperLayer
+        visible: false
+        blurEnabled: theme.liquidGlassEnabled && theme.panelBlur > 0.5
+        blur: Math.min(1.0, theme.panelBlur / 42.0)
+        blurMax: 48
+        autoPaddingEnabled: false
+    }
+
+    ShaderEffectSource {
+        id: liquidBackdropTex
+        visible: false
+        sourceItem: (theme.liquidGlassEnabled && theme.panelBlur > 0.5) ? sharedBlurEffect : wallpaperLayer
+        textureSize: Qt.size(Math.max(64, Math.round(win.width * 0.5)), Math.max(64, Math.round(win.height * 0.5)))
+        live: theme.liquidGlassEnabled && win.visibility !== Window.Minimized
+        hideSource: false
+        smooth: true
     }
 
     // 2. MAIN WORKSPACE: Revolver mode OR Classic Sakura glass mode, movable left/right + resizable!
@@ -186,8 +227,8 @@ ApplicationWindow {
                 height: (resizeMouse.containsMouse || resizeHandle.dragging) ? 72 : 36
                 radius: 2
                 color: (resizeMouse.containsMouse || resizeHandle.dragging)
-                    ? Qt.rgba(0.93, 0.93, 0.95, 0.65)
-                    : Qt.rgba(1, 1, 1, 0.16)
+                    ? theme.colorWithAlpha(theme.uiText, 0.65)
+                    : theme.colorWithAlpha(theme.uiText, 0.22)
                 Behavior on height { enabled: theme.animationsEnabled; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
                 Behavior on color { enabled: theme.animationsEnabled; ColorAnimation { duration: 140; easing.type: Easing.OutCubic } }
             }
@@ -257,9 +298,9 @@ ApplicationWindow {
         anchors.bottomMargin: showing ? 20 : 12
         width: Math.min(parent.width - 32, toastTxt.implicitWidth + 24)
         height: 36
-        radius: 8
-        color: Qt.rgba(0.086, 0.086, 0.094, 0.94)
-        border.color: Qt.rgba(1, 1, 1, 0.10)
+        radius: Math.min(18, theme.controlRadius)
+        color: theme.colorWithAlpha(theme.uiSurface, 0.94)
+        border.color: theme.colorWithAlpha(theme.uiBorder, theme.isLight ? 0.12 : 0.10)
         border.width: 1
         z: 400
         Behavior on opacity { enabled: theme.animationsEnabled; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
@@ -268,7 +309,7 @@ ApplicationWindow {
             id: toastTxt
             anchors.centerIn: parent
             text: tg.statusToast
-            color: "#ededed"
+            color: theme.uiText
             font.family: theme.fontFamily
             font.pixelSize: 12
         }

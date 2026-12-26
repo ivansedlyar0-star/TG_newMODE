@@ -1,9 +1,11 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Layouts
 
 // TRUE O(1) VIRTUALIZED 9-SLOT REVOLVER BARREL:
-// Real chat cards fill the full ribbon height with zero clipped fake stubs.
-// Mirrors naturally when sidebarSide === "right" and honors theme.revolverOffsetX.
+// - Search moved cleanly to the TOP bar alongside rounded menu/swap buttons (mirrors left/right)
+// - Real chat cards fill the full ribbon height top-to-bottom with zero clipped stubs
+// - Live Liquid Glass refraction tracking while spinning via glassTrack
 Item {
     id: root
     property real currentIndexFloat: 0.0
@@ -16,11 +18,12 @@ Item {
     signal profileRequested(var userId)
 
     readonly property int itemCount: chatModel.count
-    readonly property real effectiveCardH: Math.min(theme.revolverCardHeight, Math.max(70, Math.round(drumStage.height / 4.2)))
+    readonly property real effectiveCardH: Math.min(theme.revolverCardHeight, Math.max(70, Math.round(drumStage.height / 4.5)))
     readonly property real slotStep: Math.max(62, effectiveCardH + Math.min(theme.revolverSpacing * 0.65, 8))
     readonly property int centerSlot: Math.round(currentIndexFloat)
     readonly property bool isRightSide: theme.sidebarSide === "right"
     readonly property real curveSign: isRightSide ? -1.0 : 1.0
+    readonly property real btnRadius: Math.min(18, theme.controlRadius)
 
     Behavior on currentIndexFloat {
         enabled: theme.animationsEnabled && root.readyAnimated
@@ -29,7 +32,7 @@ Item {
 
     function initCenterIfNeeded() {
         if (root.itemCount <= 0 || root.userMoved) return
-        var want = drumStage.height > 480 ? 2 : 1
+        var want = drumStage.height > 460 ? 2 : 1
         var initial = Math.min(want, Math.max(0, Math.floor((root.itemCount - 1) / 2)))
         root.currentIndexFloat = initial
         root.selectedIndex = initial
@@ -78,27 +81,33 @@ Item {
         function onDataChanged() { root.modelVersion++ }
     }
 
-    // Quiet top control cluster (profile menu + swap panel side)
-    Row {
+    // TOP BAR: [menu] [swap] [      Поиск      ]  (mirrored when sidebarSide === "right")
+    RowLayout {
+        id: topRow
         anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
         anchors.topMargin: 4
-        anchors.left: root.isRightSide ? undefined : parent.left
-        anchors.right: root.isRightSide ? parent.right : undefined
-        anchors.leftMargin: root.isRightSide ? 0 : 8
-        anchors.rightMargin: root.isRightSide ? 8 : 0
+        anchors.leftMargin: 6
+        anchors.rightMargin: 6
+        height: 36
         spacing: 6
         z: 60
+        layoutDirection: root.isRightSide ? Qt.RightToLeft : Qt.LeftToRight
 
-        Rectangle {
-            width: 32; height: 32
-            radius: 8
-            color: menuMouse.containsMouse ? theme.colorWithAlpha("#141415", 0.62) : theme.colorWithAlpha("#141415", 0.42)
-            border.color: Qt.rgba(1, 1, 1, 0.14)
-            border.width: 1
-            scale: menuMouse.pressed ? 0.94 : 1.0
-            Behavior on color { enabled: theme.animationsEnabled; ColorAnimation { duration: 130; easing.type: Easing.OutCubic } }
+        Item {
+            Layout.preferredWidth: 36
+            Layout.preferredHeight: 36
+            scale: menuMouse.pressed ? 0.93 : 1.0
             Behavior on scale { enabled: theme.animationsEnabled; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-            Icon { anchors.centerIn: parent; name: "menu"; size: 16; color: "#ededed" }
+            GlassPanel {
+                anchors.fill: parent
+                radius: root.btnRadius
+                baseColor: theme.panelColor
+                glassOpacity: menuMouse.containsMouse ? Math.min(0.86, theme.panelOpacity + 0.16) : Math.max(0.30, theme.panelOpacity * 0.90)
+                showShadow: false
+            }
+            Icon { anchors.centerIn: parent; name: "menu"; size: 16; color: theme.textPrimary }
             MouseArea {
                 id: menuMouse
                 anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -106,22 +115,81 @@ Item {
             }
         }
 
-        Rectangle {
-            width: 32; height: 32
-            radius: 8
-            color: swapMouse.containsMouse ? theme.colorWithAlpha("#141415", 0.62) : theme.colorWithAlpha("#141415", 0.42)
-            border.color: Qt.rgba(1, 1, 1, 0.14)
-            border.width: 1
-            scale: swapMouse.pressed ? 0.94 : 1.0
-            Behavior on color { enabled: theme.animationsEnabled; ColorAnimation { duration: 130; easing.type: Easing.OutCubic } }
+        Item {
+            Layout.preferredWidth: 36
+            Layout.preferredHeight: 36
+            scale: swapMouse.pressed ? 0.93 : 1.0
             Behavior on scale { enabled: theme.animationsEnabled; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-            Icon { anchors.centerIn: parent; name: "swap"; size: 15; color: "#d4d4d8" }
+            GlassPanel {
+                anchors.fill: parent
+                radius: root.btnRadius
+                baseColor: theme.panelColor
+                glassOpacity: swapMouse.containsMouse ? Math.min(0.86, theme.panelOpacity + 0.16) : Math.max(0.30, theme.panelOpacity * 0.90)
+                showShadow: false
+            }
+            Icon { anchors.centerIn: parent; name: "swap"; size: 15; color: theme.textSecondary }
             MouseArea {
                 id: swapMouse
                 anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                 onClicked: {
                     theme.sidebarSide = root.isRightSide ? "left" : "right"
                     theme.save()
+                }
+            }
+        }
+
+        // Chat search pill moved to the TOP!
+        Item {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 36
+            GlassPanel {
+                id: searchBar
+                anchors.fill: parent
+                radius: root.btnRadius
+                baseColor: theme.panelColor
+                glassOpacity: revSearchInput.activeFocus ? Math.min(0.88, theme.panelOpacity + 0.18) : Math.max(0.32, theme.panelOpacity * 0.90)
+                showShadow: false
+            }
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 12
+                anchors.rightMargin: 10
+                spacing: 8
+                Icon { name: "search"; size: 15; color: theme.textSecondary }
+                TextInput {
+                    id: revSearchInput
+                    Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignVCenter
+                    color: theme.textPrimary
+                    font.family: theme.fontFamily
+                    font.pixelSize: 13
+                    clip: true
+                    text: chatModel.searchQuery
+                    onTextEdited: {
+                        chatModel.searchQuery = text
+                        root.userMoved = true
+                        root.currentIndexFloat = 0
+                        root.selectedIndex = 0
+                    }
+                    Text {
+                        visible: revSearchInput.text.length === 0
+                        text: "Поиск чатов"
+                        color: theme.colorWithAlpha(theme.textPrimary, 0.52)
+                        font: revSearchInput.font
+                        elide: Text.ElideRight
+                        width: parent.width
+                    }
+                }
+                Icon {
+                    visible: revSearchInput.text.length > 0
+                    name: "close"
+                    size: 13
+                    color: theme.textPrimary
+                    MouseArea {
+                        anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                        onClicked: { revSearchInput.text = ""; chatModel.searchQuery = "" }
+                    }
                 }
             }
         }
@@ -150,10 +218,10 @@ Item {
         id: drumStage
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.bottom: searchBar.top
-        anchors.topMargin: 44
-        anchors.bottomMargin: 8
+        anchors.top: topRow.bottom
+        anchors.bottom: parent.bottom
+        anchors.topMargin: 8
+        anchors.bottomMargin: 4
         clip: true
         onHeightChanged: {
             if (!root.userMoved && root.itemCount > 0) root.initCenterIfNeeded()
@@ -182,11 +250,10 @@ Item {
                 width: Math.max(220, Math.min(drumStage.width - 28, 396))
                 height: root.effectiveCardH
 
-                // Raised ribbon anchor so capsules fill top-to-bottom cleanly below header buttons
                 x: (drumStage.width - width) * 0.5
                     + root.curveSign * (10 - Math.min(3.4, dist * dist * 0.82) * (theme.revolverCurve * 0.28))
                     + theme.revolverOffsetX
-                y: drumStage.height * 0.45 - height * 0.5 + dist * effectiveStep
+                y: drumStage.height * 0.46 - height * 0.5 + dist * effectiveStep
                 scale: Math.max(0.62, 1.0 - absDist * Math.min(0.18, theme.revolverScaleTaper * 0.82)) * (cardMouse.pressed ? 0.985 : 1.0)
                 opacity: Math.max(0.0, 1.0 - Math.pow(absDist / 3.95, 1.85))
 
@@ -206,9 +273,10 @@ Item {
                     anchors.fill: parent
                     radius: Math.min(height / 2, theme.revolverRadius)
                     baseColor: theme.panelColor
+                    glassTrack: root.currentIndexFloat + cardWrapper.x + cardWrapper.y
                     glassOpacity: isCenter
-                        ? Math.min(0.90, theme.panelOpacity + 0.16)
-                        : (cardMouse.containsMouse ? Math.min(0.84, theme.panelOpacity + 0.06) : theme.panelOpacity * 0.82)
+                        ? Math.min(0.88, theme.panelOpacity + 0.16)
+                        : (cardMouse.containsMouse ? Math.min(0.80, theme.panelOpacity + 0.06) : Math.max(0.22, theme.panelOpacity * 0.82))
                     edgeWidth: isCenter ? 1.0 : 0.8
                     Behavior on glassOpacity {
                         enabled: theme.animationsEnabled
@@ -250,7 +318,6 @@ Item {
                                 width: parent.width
                                 spacing: 5
                                 Text {
-                                    id: titleTxt
                                     text: cardWrapper.chat.title || ""
                                     color: theme.textPrimary
                                     font.family: theme.fontFamily
@@ -320,69 +387,13 @@ Item {
         }
     }
 
-    // Quiet search input anchored bottom edge
-    GlassPanel {
-        id: searchBar
-        anchors.left: root.isRightSide ? undefined : parent.left
-        anchors.right: root.isRightSide ? parent.right : undefined
-        anchors.bottom: parent.bottom
-        anchors.margins: 8
-        width: Math.min(parent.width - 16, 256)
-        height: 36
-        radius: 8
-        z: 40
-        baseColor: theme.panelColor
-        glassOpacity: Math.max(0.36, theme.panelOpacity * 0.88)
-
-        Row {
-            anchors.fill: parent
-            anchors.leftMargin: 10
-            anchors.rightMargin: 10
-            spacing: 8
-            Icon { anchors.verticalCenter: parent.verticalCenter; name: "search"; size: 15; color: theme.textPrimary; opacity: 0.72 }
-            TextInput {
-                id: revSearchInput
-                anchors.verticalCenter: parent.verticalCenter
-                width: parent.width - 42
-                color: theme.textPrimary
-                font.family: theme.fontFamily
-                font.pixelSize: 13
-                clip: true
-                text: chatModel.searchQuery
-                onTextEdited: {
-                    chatModel.searchQuery = text
-                    root.userMoved = true
-                    root.currentIndexFloat = 0
-                    root.selectedIndex = 0
-                }
-                Text {
-                    visible: revSearchInput.text.length === 0
-                    text: "Поиск"
-                    color: theme.colorWithAlpha(theme.textPrimary, 0.56)
-                    font: revSearchInput.font
-                }
-            }
-            Icon {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: revSearchInput.text.length > 0
-                name: "close"
-                size: 13
-                color: theme.textPrimary
-                MouseArea {
-                    anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                    onClicked: { revSearchInput.text = ""; chatModel.searchQuery = "" }
-                }
-            }
-        }
-    }
-
     // Signature thin vertical 3px drum slot ticks (mirrored for right sidebar)
     Column {
         anchors.left: root.isRightSide ? undefined : parent.left
         anchors.right: root.isRightSide ? parent.right : undefined
         anchors.leftMargin: 2
         anchors.rightMargin: 2
-        anchors.verticalCenter: parent.verticalCenter
+        anchors.verticalCenter: drumStage.verticalCenter
         spacing: 4
         visible: root.itemCount > 1
         Repeater {
@@ -392,7 +403,7 @@ Item {
                 width: 3
                 height: activeDot ? 16 : 4
                 radius: 1.5
-                color: activeDot ? "#ededed" : Qt.rgba(1, 1, 1, 0.28)
+                color: activeDot ? theme.textPrimary : theme.colorWithAlpha(theme.textPrimary, 0.28)
                 Behavior on height { enabled: theme.animationsEnabled; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
             }
         }

@@ -210,16 +210,20 @@ Item {
                     required property var modelData
                     height: 20
                     width: rRow.implicitWidth + 10
-                    radius: 6
-                    color: modelData.mine ? Qt.rgba(0.93, 0.93, 0.93, 0.22) : Qt.rgba(0.09, 0.09, 0.10, 0.72)
-                    border.color: modelData.mine ? Qt.rgba(0.93, 0.93, 0.93, 0.36) : Qt.rgba(1, 1, 1, 0.10)
+                    radius: Math.min(10, theme.controlRadius)
+                    color: modelData.mine
+                        ? theme.colorWithAlpha(theme.uiAccentBtnBg, theme.isLight ? 0.16 : 0.22)
+                        : theme.colorWithAlpha(theme.uiSurface, 0.78)
+                    border.color: modelData.mine
+                        ? theme.colorWithAlpha(theme.uiAccentBtnBg, 0.36)
+                        : theme.colorWithAlpha(theme.uiBorder, 0.12)
                     border.width: 1
                     Row {
                         id: rRow
                         anchors.centerIn: parent
                         spacing: 3
                         Text { text: modelData.emoji; font.pixelSize: 11 }
-                        Text { text: String(modelData.count); color: "#ededed"; font.family: "monospace"; font.pixelSize: 10 }
+                        Text { text: String(modelData.count); color: theme.uiText; font.family: "monospace"; font.pixelSize: 10 }
                     }
                     MouseArea {
                         anchors.fill: parent
@@ -240,9 +244,9 @@ Item {
             anchors.left: root.outgoing ? undefined : parent.left
             height: 30
             width: quickReacts.implicitWidth + 8
-            radius: 8
-            color: Qt.rgba(0.09, 0.09, 0.10, 0.96)
-            border.color: Qt.rgba(1, 1, 1, 0.12)
+            radius: Math.min(15, theme.controlRadius)
+            color: theme.colorWithAlpha(theme.uiSurface, 0.96)
+            border.color: theme.colorWithAlpha(theme.uiBorder, 0.14)
             border.width: 1
             z: 30
             Behavior on opacity { enabled: theme.animationsEnabled; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
@@ -255,8 +259,9 @@ Item {
                     model: ["👍", "❤️", "🔥", "😂", "👏", "💯"]
                     Rectangle {
                         required property string modelData
-                        width: 26; height: 24; radius: 6
-                        color: rm.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : "transparent"
+                        width: 26; height: 24
+                        radius: Math.min(12, theme.controlRadius)
+                        color: rm.containsMouse ? theme.colorWithAlpha(theme.uiBorder, 0.12) : "transparent"
                         Text { anchors.centerIn: parent; text: modelData; font.pixelSize: 13 }
                         MouseArea {
                             id: rm
@@ -289,45 +294,45 @@ Item {
             HoverHandler { id: actionHover }
 
             Rectangle {
-                width: 22; height: 22; radius: 6
-                color: Qt.rgba(0.08, 0.08, 0.09, 0.84)
-                border.color: Qt.rgba(1, 1, 1, 0.10); border.width: 1
-                Icon { anchors.centerIn: parent; name: "smile"; size: 12; color: "#ededed" }
+                width: 22; height: 22; radius: Math.min(11, theme.controlRadius)
+                color: theme.colorWithAlpha(theme.uiSurface, 0.88)
+                border.color: theme.colorWithAlpha(theme.uiBorder, 0.12); border.width: 1
+                Icon { anchors.centerIn: parent; name: "smile"; size: 12; color: theme.uiText }
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.reactPickerOpen = !root.reactPickerOpen }
             }
             Rectangle {
-                width: 22; height: 22; radius: 6
-                color: Qt.rgba(0.08, 0.08, 0.09, 0.84)
-                border.color: Qt.rgba(1, 1, 1, 0.10); border.width: 1
-                Icon { anchors.centerIn: parent; name: "reply"; size: 12; color: "#ededed" }
+                width: 22; height: 22; radius: Math.min(11, theme.controlRadius)
+                color: theme.colorWithAlpha(theme.uiSurface, 0.88)
+                border.color: theme.colorWithAlpha(theme.uiBorder, 0.12); border.width: 1
+                Icon { anchors.centerIn: parent; name: "reply"; size: 12; color: theme.uiText }
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.replyRequested(root.msgId, root.senderName, root.text.slice(0, 56)) }
             }
             Rectangle {
                 visible: root.outgoing
-                width: 22; height: 22; radius: 6
-                color: Qt.rgba(0.08, 0.08, 0.09, 0.84)
-                border.color: Qt.rgba(1, 1, 1, 0.10); border.width: 1
-                Icon { anchors.centerIn: parent; name: "edit"; size: 12; color: "#ededed" }
+                width: 22; height: 22; radius: Math.min(11, theme.controlRadius)
+                color: theme.colorWithAlpha(theme.uiSurface, 0.88)
+                border.color: theme.colorWithAlpha(theme.uiBorder, 0.12); border.width: 1
+                Icon { anchors.centerIn: parent; name: "edit"; size: 12; color: theme.uiText }
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.editRequested(root.msgId, root.text) }
             }
             Rectangle {
-                width: 22; height: 22; radius: 6
-                color: Qt.rgba(0.08, 0.08, 0.09, 0.84)
-                border.color: Qt.rgba(1, 1, 1, 0.10); border.width: 1
-                Icon { anchors.centerIn: parent; name: "copy"; size: 12; color: "#ededed" }
+                width: 22; height: 22; radius: Math.min(11, theme.controlRadius)
+                color: theme.colorWithAlpha(theme.uiSurface, 0.88)
+                border.color: theme.colorWithAlpha(theme.uiBorder, 0.12); border.width: 1
+                Icon { anchors.centerIn: parent; name: "copy"; size: 12; color: theme.uiText }
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.copyRequested(root.text) }
             }
             Rectangle {
-                width: 22; height: 22; radius: 6
-                color: Qt.rgba(0.08, 0.08, 0.09, 0.84)
-                border.color: Qt.rgba(1, 1, 1, 0.10); border.width: 1
-                Icon { anchors.centerIn: parent; name: "pin"; size: 12; color: "#ededed" }
+                width: 22; height: 22; radius: Math.min(11, theme.controlRadius)
+                color: theme.colorWithAlpha(theme.uiSurface, 0.88)
+                border.color: theme.colorWithAlpha(theme.uiBorder, 0.12); border.width: 1
+                Icon { anchors.centerIn: parent; name: "pin"; size: 12; color: theme.uiText }
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.pinRequested(root.msgId, root.text.slice(0, 72)) }
             }
             Rectangle {
-                width: 22; height: 22; radius: 6
-                color: Qt.rgba(0.08, 0.08, 0.09, 0.84)
-                border.color: Qt.rgba(1, 1, 1, 0.10); border.width: 1
+                width: 22; height: 22; radius: Math.min(11, theme.controlRadius)
+                color: theme.colorWithAlpha(theme.uiSurface, 0.88)
+                border.color: theme.colorWithAlpha(theme.uiBorder, 0.12); border.width: 1
                 Icon { anchors.centerIn: parent; name: "trash"; size: 12; color: "#e57376" }
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.deleteRequested(root.msgId) }
             }

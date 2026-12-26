@@ -4,6 +4,7 @@
         <file alias="presets/sakura_bg.jpg">../assets/presets/sakura_bg.jpg</file>
         <file alias="presets/bliss_banner.jpg">../assets/presets/bliss_banner.jpg</file>
         <file alias="presets/chat_glass_art.jpg">../assets/presets/chat_glass_art.jpg</file>
+        <file alias="shaders/liquid_glass.frag.qsb">shaders/liquid_glass.frag.qsb</file>
     </qresource>
     <qresource prefix="/qml">
         <file alias="Main.qml">qml/Main.qml</file>

@@ -22,7 +22,7 @@ Item {
         spacing: 8
         Text {
             text: root.label
-            color: "#a1a1a6"
+            color: theme.uiTextMuted
             font.family: theme.fontFamily
             font.pixelSize: 12
             font.weight: Font.Normal
@@ -32,7 +32,7 @@ Item {
         Text {
             id: valText
             text: (root.decimals === 0 ? Math.round(slider.value) : slider.value.toFixed(root.decimals)) + root.suffix
-            color: "#ededed"
+            color: theme.uiText
             font.family: "monospace"
             font.pixelSize: 12
         }
@@ -54,24 +54,24 @@ Item {
             x: slider.leftPadding
             y: slider.topPadding + slider.availableHeight / 2 - height / 2
             width: slider.availableWidth
-            height: 2
-            radius: 1
-            color: Qt.rgba(1, 1, 1, 0.14)
+            height: 3
+            radius: 1.5
+            color: theme.colorWithAlpha(theme.uiBorder, theme.isLight ? 0.16 : 0.14)
             Rectangle {
                 width: slider.visualPosition * parent.width
                 height: parent.height
-                radius: 1
-                color: "#ededed"
+                radius: 1.5
+                color: theme.uiAccentBtnBg
             }
         }
         handle: Rectangle {
             x: slider.leftPadding + slider.visualPosition * (slider.availableWidth - width)
             y: slider.topPadding + slider.availableHeight / 2 - height / 2
-            width: 12
-            height: 12
-            radius: 6
-            color: slider.pressed ? "#ffffff" : "#ededed"
-            border.color: "#141415"
+            width: 14
+            height: 14
+            radius: 7
+            color: theme.isLight ? "#ffffff" : (slider.pressed ? "#ffffff" : "#ededed")
+            border.color: theme.isLight ? Qt.rgba(0, 0, 0, 0.22) : "#141415"
             border.width: 1.5
         }
     }

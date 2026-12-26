@@ -88,9 +88,7 @@ Item {
         id: attachDialog
         title: "Прикрепить файл"
         nameFilters: ["Все файлы (*)", "Изображения (*.png *.jpg *.jpeg *.webp *.gif)", "Видео (*.mp4 *.webm *.mkv)"]
-        onAccepted: {
-            tg.sendAttachment(selectedFile.toString())
-        }
+        onAccepted: tg.sendAttachment(selectedFile.toString())
     }
 
     Item {
@@ -100,17 +98,17 @@ Item {
         Rectangle {
             id: shellMask
             anchors.fill: parent
-            radius: root.isRevolver ? theme.chatContainerRadius : 16
+            radius: root.isRevolver ? theme.chatContainerRadius : Math.min(24, theme.panelRadius)
             visible: false
             layer.enabled: root.isRevolver || (theme.chatBackdropUrl.length > 0 && theme.chatBackdropOpacity > 0.01)
         }
 
         Rectangle {
             anchors.fill: parent
-            radius: root.isRevolver ? theme.chatContainerRadius : 16
+            radius: root.isRevolver ? theme.chatContainerRadius : Math.min(24, theme.panelRadius)
             visible: root.isRevolver || theme.chatBackdropOpacity > 0.01
-            color: theme.colorWithAlpha(theme.panelColor, root.isRevolver ? 0.28 : 0.06)
-            border.color: root.isRevolver ? Qt.rgba(1, 1, 1, 0.14) : "transparent"
+            color: theme.colorWithAlpha(theme.panelColor, root.isRevolver ? (theme.isLight ? 0.20 : 0.24) : 0.06)
+            border.color: root.isRevolver ? theme.colorWithAlpha(theme.uiBorder, theme.isLight ? 0.24 : 0.16) : "transparent"
             border.width: root.isRevolver ? 1 : 0
             clip: true
 
@@ -151,31 +149,37 @@ Item {
 
         ColumnLayout {
             anchors.fill: parent
-            anchors.margins: root.isRevolver ? 16 : 4
+            anchors.margins: root.isRevolver ? 14 : 4
             spacing: 8
             visible: tg.activeChatId !== 0
 
-            // Top bar (52px, radius 12)
-            GlassPanel {
-                id: topBar
+            // Top bar (52px, concentric radius with inner circular/pill buttons!)
+            Item {
+                id: topBarWrap
                 Layout.fillWidth: true
                 Layout.maximumWidth: 760
                 Layout.alignment: Qt.AlignHCenter
                 Layout.preferredHeight: 52
-                radius: 12
-                baseColor: root.isRevolver ? theme.panelColor : "#19191b"
-                glassOpacity: root.isRevolver ? Math.min(0.72, theme.panelOpacity + 0.08) : Math.max(0.56, theme.panelOpacity)
+
+                GlassPanel {
+                    id: topBar
+                    anchors.fill: parent
+                    radius: Math.min(height / 2, theme.panelRadius)
+                    baseColor: theme.panelColor
+                    glassTrack: root.x
+                    glassOpacity: Math.max(0.28, theme.panelOpacity + (root.isRevolver ? 0.06 : 0.04))
+                }
 
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: 8
                     anchors.rightMargin: 8
-                    spacing: 10
+                    spacing: 6
 
                     AvatarBadge {
-                        Layout.preferredWidth: 34
-                        Layout.preferredHeight: 34
-                        size: 34
+                        Layout.preferredWidth: 32
+                        Layout.preferredHeight: 32
+                        size: 32
                         avatarPath: root.chat.avatarPath || ""
                         avatarColor: root.chat.avatarColor || "#3a3f4b"
                         initials: root.chat.initials || "?"
@@ -188,7 +192,7 @@ Item {
 
                     Item {
                         Layout.fillWidth: true
-                        Layout.minimumWidth: 0
+                        Layout.minimumWidth: 64
                         Layout.preferredHeight: 36
                         clip: true
                         Column {
@@ -198,7 +202,7 @@ Item {
                             spacing: 1
                             Row {
                                 width: parent.width
-                                spacing: 5
+                                spacing: 4
                                 Text {
                                     text: root.chat.title || "Чат"
                                     color: theme.textPrimary
@@ -206,20 +210,20 @@ Item {
                                     font.pixelSize: 14
                                     font.weight: Font.Medium
                                     elide: Text.ElideRight
-                                    width: Math.min(implicitWidth, Math.max(0, parent.width - (hdrStatus.active ? hdrStatus.width + 5 : 0)))
+                                    width: Math.min(implicitWidth, Math.max(0, parent.width - (hdrStatus.active ? hdrStatus.width + 4 : 0)))
                                 }
                                 StatusBadge {
                                     id: hdrStatus
                                     anchors.verticalCenter: parent.verticalCenter
                                     statusEmoji: root.chat.statusEmoji || ""
                                     statusImageUrl: root.chat.statusImageUrl || ""
-                                    size: 15
+                                    size: 14
                                 }
                             }
                             Text {
                                 width: parent.width
                                 text: root.peerHasModProfile ? "тема синхронизирована" : "в сети"
-                                color: theme.colorWithAlpha(theme.textPrimary, 0.56)
+                                color: theme.colorWithAlpha(theme.textPrimary, 0.58)
                                 font.family: theme.fontFamily
                                 font.pixelSize: 11
                                 elide: Text.ElideRight
@@ -228,102 +232,147 @@ Item {
                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.profileRequested(root.chat.chatId) }
                     }
 
-                    // Quiet hairline button to preview friend's chat theme
-                    Rectangle {
-                        visible: root.peerHasModProfile || theme.previewingFriendTheme
-                        Layout.preferredWidth: topBar.width > 520 ? (themeBtnRow.implicitWidth + 16) : 32
-                        Layout.preferredHeight: 30
-                        radius: 8
-                        color: theme.previewingFriendTheme ? "#ededed" : Qt.rgba(1, 1, 1, 0.08)
-                        border.color: Qt.rgba(1, 1, 1, 0.10)
-                        border.width: 1
-                        Row {
-                            id: themeBtnRow
-                            anchors.centerIn: parent
-                            spacing: 6
-                            Icon {
-                                name: theme.previewingFriendTheme ? "rotate" : "swatch"
-                                size: 14
-                                color: theme.previewingFriendTheme ? "#141415" : theme.textPrimary
-                                anchors.verticalCenter: parent.verticalCenter
+                    Row {
+                        Layout.fillWidth: false
+                        spacing: 3
+
+                        // Rounded capsule/controlRadius button to preview friend's chat theme
+                        Rectangle {
+                            visible: root.peerHasModProfile || theme.previewingFriendTheme
+                            width: topBarWrap.width > 540 ? (themeBtnRow.implicitWidth + 18) : 28
+                            height: 28
+                            radius: Math.min(height / 2, theme.controlRadius)
+                            color: theme.previewingFriendTheme
+                                ? theme.uiAccentBtnBg
+                                : theme.colorWithAlpha(theme.uiBorder, theme.isLight ? 0.08 : 0.11)
+                            border.color: theme.colorWithAlpha(theme.uiBorder, 0.14)
+                            border.width: 1
+                            scale: fThemeM.pressed ? 0.94 : 1.0
+                            Behavior on scale { enabled: theme.animationsEnabled; NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
+                            Behavior on color { enabled: theme.animationsEnabled; ColorAnimation { duration: 130; easing.type: Easing.OutCubic } }
+                            Row {
+                                id: themeBtnRow
+                                anchors.centerIn: parent
+                                spacing: 5
+                                Icon {
+                                    name: theme.previewingFriendTheme ? "rotate" : "swatch"
+                                    size: 13
+                                    color: theme.previewingFriendTheme ? theme.uiAccentBtnFg : theme.textPrimary
+                                    anchors.verticalCenter: parent.verticalCenter
+                                }
+                                Text {
+                                    visible: topBarWrap.width > 540
+                                    text: theme.previewingFriendTheme ? "Моя тема" : "Его тема"
+                                    color: theme.previewingFriendTheme ? theme.uiAccentBtnFg : theme.textPrimary
+                                    font.family: theme.fontFamily
+                                    font.pixelSize: 12
+                                    font.weight: Font.Medium
+                                    anchors.verticalCenter: parent.verticalCenter
+                                }
                             }
-                            Text {
-                                visible: topBar.width > 520
-                                text: theme.previewingFriendTheme ? "Моя тема" : "Его тема"
-                                color: theme.previewingFriendTheme ? "#141415" : theme.textPrimary
-                                font.family: theme.fontFamily
-                                font.pixelSize: 12
-                                font.weight: Font.Medium
-                                anchors.verticalCenter: parent.verticalCenter
-                            }
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                if (theme.previewingFriendTheme) {
-                                    theme.restoreOwnTheme()
-                                } else {
-                                    var prof = syncClient.getCachedProfile(root.chat.chatId)
-                                    if (prof && prof.theme_json) {
-                                        theme.applyFriendThemeTemporary(prof.theme_json)
-                                        tg.showToast("Применена тема собеседника")
+                            MouseArea {
+                                id: fThemeM
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    if (theme.previewingFriendTheme) {
+                                        theme.restoreOwnTheme()
+                                    } else {
+                                        var prof = syncClient.getCachedProfile(root.chat.chatId)
+                                        if (prof && prof.theme_json) {
+                                            theme.applyFriendThemeTemporary(prof.theme_json)
+                                            tg.showToast("Применена тема собеседника")
+                                        }
                                     }
                                 }
                             }
                         }
-                    }
 
-                    // In-chat search toggle
-                    Rectangle {
-                        Layout.preferredWidth: 30; Layout.preferredHeight: 30; radius: 8
-                        color: root.searchOpen ? Qt.rgba(1, 1, 1, 0.14) : (srchH.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : "transparent")
-                        Behavior on color { enabled: theme.animationsEnabled; ColorAnimation { duration: 120; easing.type: Easing.OutCubic } }
-                        Icon { anchors.centerIn: parent; name: "search"; size: 15; color: root.searchOpen ? "#ededed" : theme.textSecondary }
-                        MouseArea {
-                            id: srchH; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                            onClicked: root.toggleSearch()
+                        // 1-click Dark / Light theme toggle
+                        Rectangle {
+                            width: 28; height: 28
+                            radius: Math.min(height / 2, theme.controlRadius)
+                            color: sunM.containsMouse ? theme.colorWithAlpha(theme.uiBorder, 0.11) : "transparent"
+                            scale: sunM.pressed ? 0.92 : 1.0
+                            Behavior on color { enabled: theme.animationsEnabled; ColorAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                            Behavior on scale { enabled: theme.animationsEnabled; NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
+                            Icon { anchors.centerIn: parent; name: theme.isLight ? "moon" : "sun"; size: 14; color: theme.textSecondary }
+                            MouseArea {
+                                id: sunM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    theme.toggleColorScheme()
+                                    tg.showToast(theme.isLight ? "Светлая тема" : "Тёмная тема")
+                                }
+                            }
                         }
-                    }
 
-                    Rectangle {
-                        Layout.preferredWidth: 30; Layout.preferredHeight: 30; radius: 8
-                        color: modeH.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
-                        Behavior on color { enabled: theme.animationsEnabled; ColorAnimation { duration: 120; easing.type: Easing.OutCubic } }
-                        Icon { anchors.centerIn: parent; name: root.isRevolver ? "list" : "revolver"; size: 15; color: theme.textSecondary }
-                        MouseArea {
-                            id: modeH; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                            onClicked: { theme.layoutMode = root.isRevolver ? "classic" : "revolver"; theme.save() }
+                        // In-chat search toggle
+                        Rectangle {
+                            width: 28; height: 28
+                            radius: Math.min(height / 2, theme.controlRadius)
+                            color: root.searchOpen
+                                ? theme.colorWithAlpha(theme.uiBorder, 0.16)
+                                : (srchH.containsMouse ? theme.colorWithAlpha(theme.uiBorder, 0.10) : "transparent")
+                            scale: srchH.pressed ? 0.92 : 1.0
+                            Behavior on color { enabled: theme.animationsEnabled; ColorAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                            Behavior on scale { enabled: theme.animationsEnabled; NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
+                            Icon { anchors.centerIn: parent; name: "search"; size: 14; color: root.searchOpen ? theme.textPrimary : theme.textSecondary }
+                            MouseArea {
+                                id: srchH; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                onClicked: root.toggleSearch()
+                            }
                         }
-                    }
 
-                    Rectangle {
-                        Layout.preferredWidth: 30; Layout.preferredHeight: 30; radius: 8
-                        color: gearH.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
-                        Behavior on color { enabled: theme.animationsEnabled; ColorAnimation { duration: 120; easing.type: Easing.OutCubic } }
-                        Icon { anchors.centerIn: parent; name: "settings"; size: 15; color: theme.textSecondary }
-                        MouseArea {
-                            id: gearH; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                            onClicked: root.settingsRequested()
+                        Rectangle {
+                            width: 28; height: 28
+                            radius: Math.min(height / 2, theme.controlRadius)
+                            color: modeH.containsMouse ? theme.colorWithAlpha(theme.uiBorder, 0.10) : "transparent"
+                            scale: modeH.pressed ? 0.92 : 1.0
+                            Behavior on color { enabled: theme.animationsEnabled; ColorAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                            Behavior on scale { enabled: theme.animationsEnabled; NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
+                            Icon { anchors.centerIn: parent; name: root.isRevolver ? "list" : "revolver"; size: 14; color: theme.textSecondary }
+                            MouseArea {
+                                id: modeH; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                onClicked: { theme.layoutMode = root.isRevolver ? "classic" : "revolver"; theme.save() }
+                            }
+                        }
+
+                        Rectangle {
+                            width: 28; height: 28
+                            radius: Math.min(height / 2, theme.controlRadius)
+                            color: gearH.containsMouse ? theme.colorWithAlpha(theme.uiBorder, 0.10) : "transparent"
+                            scale: gearH.pressed ? 0.92 : 1.0
+                            Behavior on color { enabled: theme.animationsEnabled; ColorAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                            Behavior on scale { enabled: theme.animationsEnabled; NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
+                            Icon { anchors.centerIn: parent; name: "settings"; size: 14; color: theme.textSecondary }
+                            MouseArea {
+                                id: gearH; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                onClicked: root.settingsRequested()
+                            }
                         }
                     }
                 }
             }
 
             // In-chat search bar (collapsible)
-            GlassPanel {
+            Item {
                 visible: root.searchOpen
                 Layout.fillWidth: true
                 Layout.maximumWidth: 760
                 Layout.alignment: Qt.AlignHCenter
                 Layout.preferredHeight: 34
-                radius: 8
-                baseColor: "#19191b"
-                glassOpacity: 0.78
+
+                GlassPanel {
+                    anchors.fill: parent
+                    radius: Math.min(height / 2, theme.panelRadius)
+                    baseColor: theme.panelColor
+                    glassTrack: root.x
+                    glassOpacity: Math.max(0.34, theme.panelOpacity + 0.08)
+                }
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: 10
+                    anchors.leftMargin: 12
                     anchors.rightMargin: 10
                     spacing: 8
                     Icon { name: "search"; size: 14; color: theme.textSecondary }
@@ -340,7 +389,7 @@ Item {
                         Text {
                             visible: inChatSearchInput.text.length === 0
                             text: "Поиск по переписке"
-                            color: theme.colorWithAlpha(theme.textPrimary, 0.45)
+                            color: theme.colorWithAlpha(theme.textPrimary, 0.48)
                             font: inChatSearchInput.font
                         }
                     }
@@ -352,36 +401,44 @@ Item {
             }
 
             // Pinned bar
-            GlassPanel {
+            Item {
                 visible: messageModel.pinnedText.length > 0 && !root.searchOpen
                 Layout.fillWidth: true
                 Layout.maximumWidth: 760
                 Layout.alignment: Qt.AlignHCenter
-                Layout.preferredHeight: 34
-                radius: 9
-                baseColor: "#19191b"
-                glassOpacity: Math.max(0.52, theme.panelOpacity * 0.92)
+                Layout.preferredHeight: 36
+
+                GlassPanel {
+                    anchors.fill: parent
+                    radius: Math.min(height / 2, theme.panelRadius)
+                    baseColor: theme.panelColor
+                    glassTrack: root.x
+                    glassOpacity: Math.max(0.30, theme.panelOpacity)
+                }
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: 12
-                    anchors.rightMargin: 12
+                    anchors.leftMargin: 14
+                    anchors.rightMargin: 10
                     spacing: 10
                     Icon { name: "pin"; size: 14; color: theme.textSecondary }
                     Column {
                         Layout.fillWidth: true
                         spacing: 1
-                        Text { text: "Закреплено"; color: theme.colorWithAlpha(theme.textPrimary, 0.90); font.family: theme.fontFamily; font.pixelSize: 11; font.weight: Font.Medium }
+                        Text { text: "Закреплено"; color: theme.colorWithAlpha(theme.textPrimary, 0.92); font.family: theme.fontFamily; font.pixelSize: 11; font.weight: Font.Medium }
                         Text { width: parent.width; text: messageModel.pinnedText; color: theme.colorWithAlpha(theme.textPrimary, 0.62); font.family: theme.fontFamily; font.pixelSize: 11; elide: Text.ElideRight }
                     }
-                    Icon {
-                        name: "close"; size: 14; color: theme.textSecondary
-                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: messageModel.dismissPinned() }
+                    Rectangle {
+                        Layout.preferredWidth: 24; Layout.preferredHeight: 24
+                        radius: Math.min(12, theme.controlRadius)
+                        color: unpinM.containsMouse ? theme.colorWithAlpha(theme.uiBorder, 0.10) : "transparent"
+                        Icon { anchors.centerIn: parent; name: "close"; size: 13; color: theme.textSecondary }
+                        MouseArea { id: unpinM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: messageModel.dismissPinned() }
                     }
                 }
             }
 
-            // Virtualized messages with smooth add/remove/displace & chat-switch transitions
+            // Virtualized messages with smooth transitions
             Item {
                 id: msgArea
                 Layout.fillWidth: true
@@ -454,7 +511,7 @@ Item {
                 }
 
                 // Quiet Emoji picker popover anchored above composer right edge
-                GlassPanel {
+                Item {
                     id: emojiPopover
                     visible: root.emojiOpen
                     opacity: root.emojiOpen ? 1.0 : 0.0
@@ -464,11 +521,15 @@ Item {
                     anchors.bottomMargin: 4
                     width: 244
                     height: 172
-                    radius: 12
-                    baseColor: "#161618"
-                    glassOpacity: 0.96
                     z: 30
                     Behavior on opacity { enabled: theme.animationsEnabled; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+
+                    GlassPanel {
+                        anchors.fill: parent
+                        radius: Math.min(20, theme.panelRadius)
+                        baseColor: theme.uiSurface
+                        glassOpacity: 0.92
+                    }
 
                     Grid {
                         anchors.centerIn: parent
@@ -484,8 +545,9 @@ Item {
                             ]
                             Rectangle {
                                 required property string modelData
-                                width: 34; height: 28; radius: 6
-                                color: emM.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : "transparent"
+                                width: 34; height: 28
+                                radius: Math.min(14, theme.controlRadius)
+                                color: emM.containsMouse ? theme.colorWithAlpha(theme.uiBorder, 0.12) : "transparent"
                                 Text { anchors.centerIn: parent; text: modelData; font.pixelSize: 16 }
                                 MouseArea {
                                     id: emM
@@ -505,19 +567,25 @@ Item {
             }
 
             // Reply OR Edit bar
-            GlassPanel {
+            Item {
                 visible: root.replyToId > 0 || root.editMsgId > 0
                 Layout.fillWidth: true
                 Layout.maximumWidth: 760
                 Layout.alignment: Qt.AlignHCenter
                 Layout.preferredHeight: 34
-                radius: 8
-                baseColor: "#19191b"
-                glassOpacity: 0.78
+
+                GlassPanel {
+                    anchors.fill: parent
+                    radius: Math.min(height / 2, theme.panelRadius)
+                    baseColor: theme.panelColor
+                    glassTrack: root.x
+                    glassOpacity: Math.max(0.40, theme.panelOpacity + 0.08)
+                }
+
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: 12
-                    anchors.rightMargin: 12
+                    anchors.leftMargin: 14
+                    anchors.rightMargin: 10
                     spacing: 8
                     Icon { name: root.editMsgId > 0 ? "edit" : "reply"; size: 13; color: theme.accentColor }
                     Text {
@@ -529,36 +597,45 @@ Item {
                         font.pixelSize: 12
                         elide: Text.ElideRight
                     }
-                    Icon {
-                        name: "close"; size: 13; color: theme.textSecondary
+                    Rectangle {
+                        Layout.preferredWidth: 24; Layout.preferredHeight: 24
+                        radius: Math.min(12, theme.controlRadius)
+                        color: cancelEM.containsMouse ? theme.colorWithAlpha(theme.uiBorder, 0.10) : "transparent"
+                        Icon { anchors.centerIn: parent; name: "close"; size: 13; color: theme.textSecondary }
                         MouseArea {
-                            anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                            id: cancelEM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                             onClicked: cancelReplyOrEdit()
                         }
                     }
                 }
             }
 
-            // Composer bar (44px, radius 12)
-            GlassPanel {
+            // Composer bar (46px, concentric with circular/capsule buttons!)
+            Item {
                 Layout.fillWidth: true
                 Layout.maximumWidth: 760
                 Layout.alignment: Qt.AlignHCenter
-                Layout.preferredHeight: 44
-                radius: 12
-                baseColor: root.isRevolver ? "#e8eaee" : "#19191b"
-                glassOpacity: root.isRevolver ? 0.84 : Math.max(0.68, theme.panelOpacity)
+                Layout.preferredHeight: 46
+
+                GlassPanel {
+                    anchors.fill: parent
+                    radius: Math.min(height / 2, theme.panelRadius)
+                    baseColor: theme.panelColor
+                    glassTrack: root.x
+                    glassOpacity: Math.max(0.32, theme.panelOpacity + 0.08)
+                }
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: 8
-                    anchors.rightMargin: 6
+                    anchors.leftMargin: 7
+                    anchors.rightMargin: 7
                     spacing: 6
 
                     Rectangle {
-                        Layout.preferredWidth: 30; Layout.preferredHeight: 30; radius: 8
-                        color: attM.containsMouse ? (root.isRevolver ? Qt.rgba(0, 0, 0, 0.08) : Qt.rgba(1, 1, 1, 0.08)) : "transparent"
-                        Icon { anchors.centerIn: parent; name: "paperclip"; size: 16; color: root.isRevolver ? "#3b4252" : theme.textSecondary }
+                        Layout.preferredWidth: 32; Layout.preferredHeight: 32
+                        radius: Math.min(height / 2, theme.controlRadius)
+                        color: attM.containsMouse ? theme.colorWithAlpha(theme.uiBorder, 0.10) : "transparent"
+                        Icon { anchors.centerIn: parent; name: "paperclip"; size: 16; color: theme.textSecondary }
                         MouseArea {
                             id: attM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                             onClicked: attachDialog.open()
@@ -569,7 +646,7 @@ Item {
                         id: composerInput
                         Layout.fillWidth: true
                         Layout.alignment: Qt.AlignVCenter
-                        color: root.isRevolver ? "#141415" : theme.textPrimary
+                        color: theme.textPrimary
                         font.family: theme.fontFamily
                         font.pixelSize: 14
                         clip: true
@@ -599,7 +676,7 @@ Item {
                         Text {
                             visible: composerInput.text.length === 0
                             text: root.editMsgId > 0 ? "Изменить сообщение" : "Сообщение"
-                            color: root.isRevolver ? "#5a6275" : theme.colorWithAlpha(theme.textPrimary, 0.45)
+                            color: theme.colorWithAlpha(theme.textPrimary, 0.48)
                             font: composerInput.font
                             elide: Text.ElideRight
                             width: parent.width
@@ -607,11 +684,12 @@ Item {
                     }
 
                     Rectangle {
-                        Layout.preferredWidth: 30; Layout.preferredHeight: 30; radius: 8
+                        Layout.preferredWidth: 32; Layout.preferredHeight: 32
+                        radius: Math.min(height / 2, theme.controlRadius)
                         color: root.emojiOpen
-                            ? (root.isRevolver ? Qt.rgba(0, 0, 0, 0.12) : Qt.rgba(1, 1, 1, 0.12))
-                            : (emBtnM.containsMouse ? (root.isRevolver ? Qt.rgba(0, 0, 0, 0.08) : Qt.rgba(1, 1, 1, 0.08)) : "transparent")
-                        Icon { anchors.centerIn: parent; name: "smile"; size: 17; color: root.isRevolver ? "#4b5565" : theme.textSecondary }
+                            ? theme.colorWithAlpha(theme.uiBorder, 0.14)
+                            : (emBtnM.containsMouse ? theme.colorWithAlpha(theme.uiBorder, 0.10) : "transparent")
+                        Icon { anchors.centerIn: parent; name: "smile"; size: 17; color: theme.textSecondary }
                         MouseArea {
                             id: emBtnM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                             onClicked: root.emojiOpen = !root.emojiOpen
@@ -619,11 +697,10 @@ Item {
                     }
 
                     Rectangle {
-                        Layout.preferredWidth: 32; Layout.preferredHeight: 32; radius: 8
+                        Layout.preferredWidth: 32; Layout.preferredHeight: 32
+                        radius: Math.min(height / 2, theme.controlRadius)
                         readonly property bool hasText: composerInput.text.trim().length > 0
-                        color: hasText
-                            ? (root.isRevolver ? "#141415" : "#ededed")
-                            : "transparent"
+                        color: hasText ? theme.uiAccentBtnBg : "transparent"
                         scale: sendM.pressed ? 0.90 : 1.0
                         Behavior on color { enabled: theme.animationsEnabled; ColorAnimation { duration: 140; easing.type: Easing.OutCubic } }
                         Behavior on scale { enabled: theme.animationsEnabled; NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
@@ -631,9 +708,7 @@ Item {
                             anchors.centerIn: parent
                             name: root.editMsgId > 0 ? "check" : (composerInput.text.trim().length > 0 ? "send" : "mic")
                             size: 15
-                            color: composerInput.text.trim().length > 0
-                                ? (root.isRevolver ? "#ededed" : "#141415")
-                                : (root.isRevolver ? "#3b4252" : theme.textSecondary)
+                            color: composerInput.text.trim().length > 0 ? theme.uiAccentBtnFg : theme.textSecondary
                         }
                         MouseArea {
                             id: sendM; anchors.fill: parent; cursorShape: Qt.PointingHandCursor

@@ -33,8 +33,14 @@ class ThemeEngine : public QObject {
     Q_PROPERTY(double chatBackdropOpacity READ chatBackdropOpacity WRITE setChatBackdropOpacity NOTIFY changed)
     Q_PROPERTY(double chatContainerRadius READ chatContainerRadius WRITE setChatContainerRadius NOTIFY changed)
 
-    // Glass panels
+    // Glass panels & iOS Liquid Glass
+    Q_PROPERTY(QString colorScheme READ colorScheme WRITE setColorScheme NOTIFY changed)
+    Q_PROPERTY(bool isLight READ isLight NOTIFY changed)
     Q_PROPERTY(bool globalBlurEnabled READ globalBlurEnabled WRITE setGlobalBlurEnabled NOTIFY changed)
+    Q_PROPERTY(bool liquidGlassEnabled READ liquidGlassEnabled WRITE setLiquidGlassEnabled NOTIFY changed)
+    Q_PROPERTY(double glassHighlight READ glassHighlight WRITE setGlassHighlight NOTIFY changed)
+    Q_PROPERTY(double glassRefraction READ glassRefraction WRITE setGlassRefraction NOTIFY changed)
+    Q_PROPERTY(double controlRadius READ controlRadius WRITE setControlRadius NOTIFY changed)
     Q_PROPERTY(QString panelColor READ panelColor WRITE setPanelColor NOTIFY changed)
     Q_PROPERTY(double panelOpacity READ panelOpacity WRITE setPanelOpacity NOTIFY changed)
     Q_PROPERTY(double panelBlur READ panelBlur WRITE setPanelBlur NOTIFY changed)
@@ -45,6 +51,15 @@ class ThemeEngine : public QObject {
     Q_PROPERTY(QString accentSecondary READ accentSecondary WRITE setAccentSecondary NOTIFY changed)
     Q_PROPERTY(QString textPrimary READ textPrimary WRITE setTextPrimary NOTIFY changed)
     Q_PROPERTY(QString textSecondary READ textSecondary WRITE setTextSecondary NOTIFY changed)
+
+    // Derived semantic UI tokens (adapt automatically to dark/light)
+    Q_PROPERTY(QString uiSurface READ uiSurface NOTIFY changed)
+    Q_PROPERTY(QString uiSurfaceAlt READ uiSurfaceAlt NOTIFY changed)
+    Q_PROPERTY(QString uiBorder READ uiBorder NOTIFY changed)
+    Q_PROPERTY(QString uiText READ uiText NOTIFY changed)
+    Q_PROPERTY(QString uiTextMuted READ uiTextMuted NOTIFY changed)
+    Q_PROPERTY(QString uiAccentBtnBg READ uiAccentBtnBg NOTIFY changed)
+    Q_PROPERTY(QString uiAccentBtnFg READ uiAccentBtnFg NOTIFY changed)
 
     // Message bubbles (0.0 = completely transparent!)
     Q_PROPERTY(QString bubbleInColor READ bubbleInColor WRITE setBubbleInColor NOTIFY changed)
@@ -117,7 +132,13 @@ public:
     QString chatBackdropUrl() const { return m_chatBackdropUrl; }
     double chatBackdropOpacity() const { return m_chatBackdropOpacity; }
     double chatContainerRadius() const { return m_chatContainerRadius; }
+    QString colorScheme() const { return m_colorScheme; }
+    bool isLight() const { return m_colorScheme == "light"; }
     bool globalBlurEnabled() const { return m_globalBlurEnabled; }
+    bool liquidGlassEnabled() const { return m_liquidGlassEnabled; }
+    double glassHighlight() const { return m_glassHighlight; }
+    double glassRefraction() const { return m_glassRefraction; }
+    double controlRadius() const { return m_controlRadius; }
     QString panelColor() const { return m_panelColor; }
     double panelOpacity() const { return m_panelOpacity; }
     double panelBlur() const { return m_panelBlur; }
@@ -128,6 +149,13 @@ public:
     QString accentSecondary() const { return m_accentSecondary; }
     QString textPrimary() const { return m_textPrimary; }
     QString textSecondary() const { return m_textSecondary; }
+    QString uiSurface() const { return isLight() ? "#f5f5f7" : "#161618"; }
+    QString uiSurfaceAlt() const { return isLight() ? "#e8e8ed" : "#232325"; }
+    QString uiBorder() const { return isLight() ? "#141418" : "#ffffff"; }
+    QString uiText() const { return isLight() ? "#141418" : "#ededed"; }
+    QString uiTextMuted() const { return isLight() ? "#5a5a64" : "#85858b"; }
+    QString uiAccentBtnBg() const { return isLight() ? "#141418" : "#ededed"; }
+    QString uiAccentBtnFg() const { return isLight() ? "#f7f7fa" : "#141415"; }
     QString bubbleInColor() const { return m_bubbleInColor; }
     double bubbleInOpacity() const { return m_bubbleInOpacity; }
     QString bubbleOutColor() const { return m_bubbleOutColor; }
@@ -190,7 +218,12 @@ public:
     void setChatBackdropUrl(const QString& v);
     void setChatBackdropOpacity(double v);
     void setChatContainerRadius(double v);
+    void setColorScheme(const QString& v);
     void setGlobalBlurEnabled(bool v);
+    void setLiquidGlassEnabled(bool v);
+    void setGlassHighlight(double v);
+    void setGlassRefraction(double v);
+    void setControlRadius(double v);
     void setPanelColor(const QString& v);
     void setPanelOpacity(double v);
     void setPanelBlur(double v);
@@ -244,6 +277,7 @@ public:
 
     // Helpers callable from QML
     Q_INVOKABLE void applyPreset(const QString& presetId);
+    Q_INVOKABLE void toggleColorScheme();
     Q_INVOKABLE QString exportThemeJson() const;
     Q_INVOKABLE bool importThemeJson(const QString& json);
     Q_INVOKABLE bool exportThemeToFile(const QString& pathOrUrl) const;
@@ -292,7 +326,12 @@ private:
     double m_chatBackdropOpacity = 0.82;
     double m_chatContainerRadius = 28.0;
 
+    QString m_colorScheme = "dark"; // "dark" | "light"
     bool m_globalBlurEnabled = true;
+    bool m_liquidGlassEnabled = true;
+    double m_glassHighlight = 0.78;
+    double m_glassRefraction = 0.68;
+    double m_controlRadius = 18.0;
     QString m_panelColor = "#1c1f26";
     double m_panelOpacity = 0.62;
     double m_panelBlur = 22.0;
