@@ -1,0 +1,22 @@
+<RCC>
+    <qresource prefix="/">
+        <file alias="presets/rei_bg.jpg">../assets/presets/rei_bg.jpg</file>
+        <file alias="presets/sakura_bg.jpg">../assets/presets/sakura_bg.jpg</file>
+        <file alias="presets/bliss_banner.jpg">../assets/presets/bliss_banner.jpg</file>
+        <file alias="presets/chat_glass_art.jpg">../assets/presets/chat_glass_art.jpg</file>
+    </qresource>
+    <qresource prefix="/qml">
+        <file alias="Main.qml">qml/Main.qml</file>
+        <file alias="components/MediaLayer.qml">qml/components/MediaLayer.qml</file>
+        <file alias="components/GlassPanel.qml">qml/components/GlassPanel.qml</file>
+        <file alias="components/AvatarBadge.qml">qml/components/AvatarBadge.qml</file>
+        <file alias="components/SliderRow.qml">qml/components/SliderRow.qml</file>
+        <file alias="components/RevolverChatList.qml">qml/components/RevolverChatList.qml</file>
+        <file alias="components/ClassicChatList.qml">qml/components/ClassicChatList.qml</file>
+        <file alias="components/MessageBubble.qml">qml/components/MessageBubble.qml</file>
+        <file alias="components/ChatView.qml">qml/components/ChatView.qml</file>
+        <file alias="components/ProfileCardModal.qml">qml/components/ProfileCardModal.qml</file>
+        <file alias="components/LoginOverlay.qml">qml/components/LoginOverlay.qml</file>
+        <file alias="components/SettingsDrawer.qml">qml/components/SettingsDrawer.qml</file>
+    </qresource>
+</RCC>

@@ -1,0 +1,11 @@
+/target/
+/build/
+/sync_data/
+*.session
+*.ed25519
+credentials.json
+*.png
+!assets/**
+__pycache__/
+*.pyc
+tests/benchmark_report.json

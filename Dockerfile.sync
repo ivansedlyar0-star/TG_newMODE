@@ -1,0 +1,15 @@
+FROM rust:latest AS builder
+WORKDIR /app
+COPY Cargo.toml Cargo.lock* ./
+COPY core/Cargo.toml core/Cargo.toml
+COPY sync-server sync-server
+RUN mkdir -p core/src && echo "" > core/src/lib.rs && cargo build --release -p tg-sync-server
+
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y ca-certificates && rm -rf /var/lib/apt/lists/*
+COPY --from=builder /app/target/release/tg-sync-server /usr/local/bin/tg-sync-server
+ENV SYNC_BIND=0.0.0.0:8787
+ENV SYNC_DATA_DIR=/data
+VOLUME ["/data"]
+EXPOSE 8787
+CMD ["tg-sync-server"]
