@@ -6,6 +6,7 @@
 credentials.json
 *.png
 !assets/**
+!docs/screenshots/**
 __pycache__/
 *.pyc
 tests/benchmark_report.json
