@@ -71,8 +71,10 @@ if(Qt6Test_FOUND)
         src/messagemodel.h
         src/qrprovider.cpp
         src/qrprovider.h
+        src/mytelegramauth.cpp
+        src/mytelegramauth.h
     )
     target_include_directories(RevolverTG_Tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
-    target_link_libraries(RevolverTG_Tests PRIVATE Qt6::Core Qt6::Gui Qt6::Quick Qt6::Test)
+    target_link_libraries(RevolverTG_Tests PRIVATE Qt6::Core Qt6::Gui Qt6::Quick Qt6::Network Qt6::Test)
     add_test(NAME RevolverTG_Tests COMMAND RevolverTG_Tests)
 endif()

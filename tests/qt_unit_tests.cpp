@@ -1,5 +1,6 @@
 #include "chatmodel.h"
 #include "messagemodel.h"
+#include "mytelegramauth.h"
 #include "qrprovider.h"
 #include "themeengine.h"
 
@@ -115,6 +116,36 @@ private slots:
             }
         }
         QVERIFY(hasDark && hasLight);
+    }
+
+    void testMyTelegramAppsParser2026AndClassic() {
+        // 2026 DOM: data-copy attributes + spoiler mask + /apps/save hidden hash (MUST NOT trigger create!)
+        QString html2026 = QStringLiteral(
+            R"(<div class="row"><button data-copy="24681357">Copy</button></div>)"
+            R"(<div class="row"><span class="spoiler">••••</span><button data-copy="0123456789abcdef0123456789abcdef">Copy</button></div>)"
+            R"(<form id="app_save_form" action="/apps/save"><input type="hidden" name="hash" value="saveHash12345"></form>)"
+        );
+        int apiId = 0;
+        QString apiHash;
+        QVERIFY(MyTelegramAuth::tryParseCredentials(html2026, apiId, apiHash));
+        QCOMPARE(apiId, 24681357);
+        QCOMPARE(apiHash, QString("0123456789abcdef0123456789abcdef"));
+        QVERIFY(MyTelegramAuth::parseCreateHash(html2026).isEmpty());
+
+        // Create form present (no app yet) -> must extract create hash ONLY from #app_create_form
+        QString htmlCreate = QStringLiteral(
+            R"(<form id="app_create_form" method="post" action="/apps/create"><input type="hidden" name="hash" value="createTok9999"></form>)"
+        );
+        QCOMPARE(MyTelegramAuth::parseCreateHash(htmlCreate), QString("createTok9999"));
+
+        // Classic DOM fallback
+        QString htmlClassic = QStringLiteral(
+            R"(<label>App api_id:</label><span class="form-control"><strong>19283746</strong></span>)"
+            R"(<label>App api_hash:</label><span class="form-control">abcdef0123456789abcdef0123456789</span>)"
+        );
+        QVERIFY(MyTelegramAuth::tryParseCredentials(htmlClassic, apiId, apiHash));
+        QCOMPARE(apiId, 19283746);
+        QCOMPARE(apiHash, QString("abcdef0123456789abcdef0123456789"));
     }
 };
 

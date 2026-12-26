@@ -34,6 +34,9 @@ public:
     Q_INVOKABLE void openTelegramWeb();
     Q_INVOKABLE void openMyTelegramPortal();
 
+    static bool tryParseCredentials(const QString& html, int& outApiId, QString& outApiHash);
+    static QString parseCreateHash(const QString& html);
+
 signals:
     void changed();
     void credentialsObtained(int apiId, QString apiHash, QString phone);
@@ -45,8 +48,6 @@ private:
     void clearActiveReply();
     void fetchAppsPage();
     void createAppWithHash(const QString& hash);
-    bool tryParseCredentials(const QString& html, int& outApiId, QString& outApiHash) const;
-    QString parseCreateHash(const QString& html) const;
     static QString extractServerError(const QByteArray& body);
     void setError(const QString& msg, bool portalLink = true);
     static QString normalizePhone(const QString& raw);
@@ -61,4 +62,5 @@ private:
     QString m_phone;
     QString m_randomHash;
     bool m_showPortalLink = false;
+    bool m_createAttempted = false;
 };

@@ -96,6 +96,7 @@ void MyTelegramAuth::reset() {
     m_statusText.clear();
     m_randomHash.clear();
     m_showPortalLink = false;
+    m_createAttempted = false;
     delete m_cookies;
     m_cookies = new QNetworkCookieJar(this);
     m_nam.setCookieJar(m_cookies);
@@ -146,6 +147,7 @@ void MyTelegramAuth::sendConfirmationCode(const QString& rawPhone) {
     m_phone = cleaned;
     m_randomHash.clear();
     m_showPortalLink = false;
+    m_createAttempted = false;
     m_step = "sending";
     m_statusText = QStringLiteral("Отправляем запрос на my.telegram.org");
     emit changed();
@@ -298,22 +300,27 @@ void MyTelegramAuth::fetchAppsPage() {
         }
 
         QString createHash = parseCreateHash(html);
-        if (!createHash.isEmpty()) {
+        if (!createHash.isEmpty() && !m_createAttempted) {
             createAppWithHash(createHash);
             return;
         }
 
+        qWarning() << "[web-auth] apps parse failed: has_create_form=" << html.contains("app_create_form")
+                   << "has_data_copy=" << html.contains("data-copy")
+                   << "create_attempted=" << m_createAttempted
+                   << "html_len=" << html.size();
         setError(QStringLiteral("Не удалось прочитать api_id и api_hash автоматически. Открой my.telegram.org/apps и вставь их во вкладке API ID"), true);
     });
 }
 
 void MyTelegramAuth::createAppWithHash(const QString& hash) {
+    m_createAttempted = true;
     m_step = "creating_app";
     m_statusText = QStringLiteral("Создаём приложение RevolverTG на my.telegram.org");
     emit changed();
 
     qInfo() << "[web-auth] POST /apps/create";
-    QNetworkRequest req(QUrl(QStringLiteral("https://my.telegram.org/apps/create?_newapp=1")));
+    QNetworkRequest req(QUrl(QStringLiteral("https://my.telegram.org/apps/create")));
     prepareRequest(req, QStringLiteral("https://my.telegram.org/apps"), true);
 
     QUrlQuery q;
@@ -349,44 +356,71 @@ void MyTelegramAuth::createAppWithHash(const QString& hash) {
     });
 }
 
-bool MyTelegramAuth::tryParseCredentials(const QString& html, int& outApiId, QString& outApiHash) const {
+bool MyTelegramAuth::tryParseCredentials(const QString& html, int& outApiId, QString& outApiHash) {
+    outApiId = 0;
+    outApiHash.clear();
+
+    // 1. Primary 2026 my.telegram.org/apps format: data-copy="..." attributes (spoiler-masked api_hash!)
+    QRegularExpression dataCopyRx(R"re(data-copy=["']([^"']+)["'])re");
+    QRegularExpression digitsOnly(R"re(^\d{5,12}$)re");
+    QRegularExpression hex32Only(R"re(^[0-9a-fA-F]{32}$)re");
+    auto it = dataCopyRx.globalMatch(html);
+    while (it.hasNext()) {
+        QString val = it.next().captured(1).trimmed();
+        if (outApiId == 0 && digitsOnly.match(val).hasMatch()) {
+            outApiId = val.toInt();
+        } else if (outApiHash.isEmpty() && hex32Only.match(val).hasMatch()) {
+            outApiHash = val.toLower();
+        }
+    }
+    if (outApiId > 0 && outApiHash.size() == 32) return true;
+
+    // 2. Fallback: classic my.telegram.org DOM patterns (with generous span for inline SVG/markup)
     QRegularExpression idPatterns[] = {
-        QRegularExpression(R"re(app_api_id[\s\S]{0,200}?(\d{5,12}))re"),
-        QRegularExpression(R"re(api_id[\s\S]{0,140}?<strong>\s*(\d{5,12})\s*</strong>)re"),
-        QRegularExpression(R"re(api_id[\s\S]{0,140}?value=["'](\d{5,12})["'])re"),
+        QRegularExpression(R"re(app_api_id[\s\S]{0,600}?(\d{5,12}))re"),
+        QRegularExpression(R"re(api_id[\s\S]{0,400}?<strong>\s*(\d{5,12})\s*</strong>)re"),
+        QRegularExpression(R"re(api_id[\s\S]{0,400}?value=["'](\d{5,12})["'])re"),
         QRegularExpression(R"re(api_id["']?\s*[:=]\s*["']?(\d{5,12}))re"),
     };
     QRegularExpression hashPatterns[] = {
-        QRegularExpression(R"re(app_api_hash[\s\S]{0,220}?([0-9a-fA-F]{32}))re"),
-        QRegularExpression(R"re(api_hash[\s\S]{0,180}?([0-9a-fA-F]{32}))re"),
+        QRegularExpression(R"re(app_api_hash[\s\S]{0,600}?([0-9a-fA-F]{32}))re"),
+        QRegularExpression(R"re(api_hash[\s\S]{0,400}?([0-9a-fA-F]{32}))re"),
     };
 
-    outApiId = 0;
-    outApiHash.clear();
-    for (const auto& rx : idPatterns) {
-        auto m = rx.match(html);
-        if (m.hasMatch()) {
-            outApiId = m.captured(1).toInt();
-            if (outApiId > 0) break;
+    if (outApiId == 0) {
+        for (const auto& rx : idPatterns) {
+            auto m = rx.match(html);
+            if (m.hasMatch()) {
+                outApiId = m.captured(1).toInt();
+                if (outApiId > 0) break;
+            }
         }
     }
-    for (const auto& rx : hashPatterns) {
-        auto m = rx.match(html);
-        if (m.hasMatch()) {
-            outApiHash = m.captured(1).toLower();
-            if (outApiHash.size() == 32) break;
+    if (outApiHash.isEmpty()) {
+        for (const auto& rx : hashPatterns) {
+            auto m = rx.match(html);
+            if (m.hasMatch()) {
+                outApiHash = m.captured(1).toLower();
+                if (outApiHash.size() == 32) break;
+            }
         }
     }
     return outApiId > 0 && outApiHash.size() == 32;
 }
 
-QString MyTelegramAuth::parseCreateHash(const QString& html) const {
+QString MyTelegramAuth::parseCreateHash(const QString& html) {
+    // STRICTLY scope to #app_create_form or action="/apps/create" so we NEVER match /apps/save!
+    QRegularExpression formRx(R"re(<form[^>]*(?:id=["']app_create_form["']|action=["'][^"']*\/apps\/create[^"']*["'])[^>]*>([\s\S]*?)<\/form>)re");
+    auto fm = formRx.match(html);
+    if (!fm.hasMatch()) return {};
+    QString formBody = fm.captured(1);
+
     QRegularExpression rx1(R"re(<input[^>]*name=["']hash["'][^>]*value=["']([a-zA-Z0-9_-]{8,})["'])re");
-    auto m1 = rx1.match(html);
+    auto m1 = rx1.match(formBody);
     if (m1.hasMatch()) return m1.captured(1);
 
     QRegularExpression rx2(R"re(<input[^>]*value=["']([a-zA-Z0-9_-]{8,})["'][^>]*name=["']hash["'])re");
-    auto m2 = rx2.match(html);
+    auto m2 = rx2.match(formBody);
     if (m2.hasMatch()) return m2.captured(1);
     return {};
 }
