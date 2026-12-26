@@ -68,6 +68,7 @@ public:
     void deleteMessages(qint64 chatId, const QVector<int>& ids);
     void updateMediaPath(qint64 chatId, int msgId, const QString& path);
     Q_INVOKABLE void dismissPinned();
+    Q_INVOKABLE void setPinned(int msgId, const QString& text);
 
 signals:
     void countChanged();

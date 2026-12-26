@@ -43,6 +43,7 @@ void SyncClient::setServerUrl(const QString& url) {
 void SyncClient::setLocalPreviewProfiles(const QHash<qint64, QVariantMap>& profiles) {
     for (auto it = profiles.begin(); it != profiles.end(); ++it) {
         m_profiles.insert(it.key(), it.value());
+        emit profileReceived(it.key(), it.value());
     }
     emit profilesUpdated();
 }

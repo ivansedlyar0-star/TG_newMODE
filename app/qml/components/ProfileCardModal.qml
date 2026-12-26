@@ -1,9 +1,10 @@
 import QtQuick
 import QtQuick.Effects
+import QtQuick.Layouts
 
-// Floating profile card (Moment 2 from unslop direction):
-// Full-bleed static/animated banner, custom non-blue body background, overlapping avatar,
-// quiet matte track chip (disc icon) + custom badge chip, calm typography, zero bounce/glow.
+// Floating profile card: full-bleed static/animated banner, custom non-blue body background,
+// overlapping avatar WITH Steam/Discord frames, custom image/emoji status badge,
+// smooth open/close fade + scale + vertical rise animation.
 Item {
     id: root
     property bool open: false
@@ -29,6 +30,9 @@ Item {
     readonly property real bodyOpacity: isSelf ? theme.myProfileBgOpacity : (hasSynced && synced.profile_bg_opacity !== undefined ? synced.profile_bg_opacity : 0.90)
     readonly property string nameColor: isSelf ? theme.myNameColor : (hasSynced && synced.name_color ? synced.name_color : "#ededed")
     readonly property string statusEmoji: isSelf ? theme.myStatusEmoji : (hasSynced ? (synced.status_emoji || "") : "")
+    readonly property string statusImageUrl: isSelf ? theme.myStatusImageUrl : (hasSynced ? (synced.status_image_url || "") : "")
+    readonly property string framePreset: isSelf ? theme.myAvatarFramePreset : (hasSynced ? (synced.avatar_frame_preset || "none") : "none")
+    readonly property string frameUrl: isSelf ? theme.myAvatarFrameUrl : (hasSynced ? (synced.avatar_frame_url || "") : "")
     readonly property string ringStyle: isSelf ? theme.myAvatarRingStyle : (hasSynced && synced.avatar_ring_style ? synced.avatar_ring_style : "none")
     readonly property string ringColor: isSelf ? theme.myAvatarRingColor : (hasSynced && synced.avatar_ring_color ? synced.avatar_ring_color : "#ededed")
     readonly property string trackTitle: isSelf ? theme.myTrackTitle : (hasSynced ? (synced.track_title || "") : "")
@@ -39,8 +43,10 @@ Item {
     readonly property string bioColor: isSelf ? theme.myBioColor : (hasSynced && synced.bio_color ? synced.bio_color : "#ededed")
 
     anchors.fill: parent
-    visible: root.open
+    visible: opacity > 0.005
+    opacity: root.open ? 1.0 : 0.0
     z: 200
+    Behavior on opacity { enabled: theme.animationsEnabled; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
 
     Rectangle {
         anchors.fill: parent
@@ -51,11 +57,15 @@ Item {
     Item {
         id: card
         anchors.centerIn: parent
-        anchors.horizontalCenterOffset: parent.width > 1050 ? -64 : 0
+        anchors.horizontalCenterOffset: parent.width > 1050 ? (theme.sidebarSide === "right" ? 64 : -64) : 0
         width: Math.min(parent.width - 32, 360)
-        height: Math.min(parent.height - 32, 464)
-        opacity: root.open ? 1.0 : 0.0
-        Behavior on opacity { enabled: theme.animationsEnabled; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+        height: Math.min(parent.height - 32, 476)
+        scale: root.open ? 1.0 : 0.965
+        transform: Translate {
+            y: root.open ? 0 : 12
+            Behavior on y { enabled: theme.animationsEnabled; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+        }
+        Behavior on scale { enabled: theme.animationsEnabled; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
 
         MouseArea { anchors.fill: parent }
 
@@ -72,7 +82,7 @@ Item {
             layer.enabled: true
             layer.effect: MultiEffect { maskEnabled: true; maskSource: cardMask }
 
-            // User-customized profile body background (replaces Telegram blue!)
+            // User-customized profile body background (replaces Telegram blue)
             Rectangle {
                 anchors.fill: parent
                 gradient: Gradient {
@@ -96,7 +106,7 @@ Item {
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: parent.right
-                height: Math.min(184, Math.round(card.height * 0.41))
+                height: Math.min(188, Math.round(card.height * 0.40))
                 clip: true
 
                 MediaLayer {
@@ -105,7 +115,7 @@ Item {
                     kind: root.bannerKind
                     shaderStyle: root.bannerUrl.length === 0 ? "aurora" : "none"
                     dimOpacity: 0.16
-                    active: root.open
+                    active: root.visible
                 }
 
                 Rectangle {
@@ -115,7 +125,7 @@ Item {
                     height: 80
                     gradient: Gradient {
                         GradientStop { position: 0.0; color: "transparent" }
-                        GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.62) }
+                        GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.66) }
                     }
                 }
 
@@ -162,14 +172,17 @@ Item {
                     }
                 }
 
+                // Overlapping avatar with Steam / Discord frame drawn over it
                 AvatarBadge {
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.top: parent.top
-                    anchors.topMargin: 24
-                    size: Math.min(96, Math.max(76, bannerArea.height - 84))
+                    anchors.topMargin: Math.max(22, Math.round((bannerArea.height - 48 - size) * 0.5))
+                    size: Math.min(90, Math.max(70, bannerArea.height - 92))
                     avatarPath: root.profileUser.avatar_path || ""
                     avatarColor: root.profileUser.avatar_color || "#3a3f4b"
                     initials: root.profileUser.initials || "ИГ"
+                    framePreset: root.framePreset
+                    frameUrl: root.frameUrl
                     ringStyle: root.ringStyle
                     ringColor: root.ringColor
                     isModUser: root.isSelf || root.hasSynced
@@ -179,36 +192,36 @@ Item {
                 Row {
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.bottom: parent.bottom
-                    anchors.bottomMargin: 12
+                    anchors.bottomMargin: 10
                     spacing: 8
                     Text {
                         text: root.profileUser.display_name || "Пользователь"
                         color: root.nameColor
                         font.family: theme.fontFamily
-                        font.pixelSize: 20
+                        font.pixelSize: 19
                         font.weight: Font.Medium
                     }
-                    Text {
-                        visible: root.statusEmoji.length > 0
-                        text: root.statusEmoji
-                        font.pixelSize: 18
+                    StatusBadge {
                         anchors.verticalCenter: parent.verticalCenter
+                        statusEmoji: root.statusEmoji
+                        statusImageUrl: root.statusImageUrl
+                        size: 19
                     }
                 }
             }
 
-            Column {
+            ColumnLayout {
                 anchors.top: bannerArea.bottom
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                anchors.margins: 20
-                anchors.topMargin: 16
-                spacing: 12
+                anchors.margins: 18
+                anchors.topMargin: 14
+                spacing: 10
 
-                // Track chip + Custom badge chip (nested radius: 8px, matte neutral)
+                // Track chip + Custom badge chip
                 Flow {
-                    width: parent.width
+                    Layout.fillWidth: true
                     spacing: 8
 
                     Rectangle {
@@ -255,18 +268,20 @@ Item {
                 }
 
                 Text {
-                    width: parent.width
+                    Layout.fillWidth: true
                     visible: root.bioText.length > 0
                     text: root.bioText
                     color: root.bioColor
                     font.family: root.bioFont
                     font.pixelSize: 14
-                    lineHeight: 1.3
+                    lineHeight: 1.28
                     wrapMode: Text.Wrap
+                    elide: Text.ElideRight
+                    maximumLineCount: 3
                 }
 
                 Column {
-                    width: parent.width
+                    Layout.fillWidth: true
                     spacing: 4
                     Text {
                         visible: (root.profileUser.username || "").length > 0
@@ -294,17 +309,18 @@ Item {
                     }
                 }
 
-                Item { width: 1; height: 8 }
+                Item { Layout.fillHeight: true }
 
-                // Actions: off-white primary + hairline secondary (radius 8)
-                Row {
-                    width: parent.width
+                // Actions: off-white primary + hairline secondary (always docked inside card)
+                RowLayout {
+                    Layout.fillWidth: true
                     spacing: 8
 
                     Rectangle {
                         visible: !root.isSelf
-                        width: (parent.width - (root.hasSynced && Boolean(root.synced.theme_json) ? 8 : 0)) / (root.hasSynced && Boolean(root.synced.theme_json) ? 2 : 1)
-                        height: 36; radius: 8
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 36
+                        radius: 8
                         color: "#ededed"
                         Text { anchors.centerIn: parent; text: "Написать"; color: "#141415"; font.family: theme.fontFamily; font.pixelSize: 13; font.weight: Font.Medium }
                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { root.messageUser(root.uid); root.closed() } }
@@ -312,8 +328,9 @@ Item {
 
                     Rectangle {
                         visible: !root.isSelf && root.hasSynced && Boolean(root.synced.theme_json)
-                        width: (parent.width - 8) / 2
-                        height: 36; radius: 8
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 36
+                        radius: 8
                         color: Qt.rgba(1, 1, 1, 0.10)
                         border.color: Qt.rgba(1, 1, 1, 0.14); border.width: 1
                         Text { anchors.centerIn: parent; text: "Применить тему"; color: "#ededed"; font.family: theme.fontFamily; font.pixelSize: 12; font.weight: Font.Medium }
@@ -328,8 +345,9 @@ Item {
 
                     Rectangle {
                         visible: root.isSelf
-                        width: (parent.width - 8) / 2
-                        height: 36; radius: 8
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 36
+                        radius: 8
                         color: "#ededed"
                         Text { anchors.centerIn: parent; text: "Настроить"; color: "#141415"; font.family: theme.fontFamily; font.pixelSize: 13; font.weight: Font.Medium }
                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { root.closed(); root.openSettings() } }
@@ -337,8 +355,9 @@ Item {
 
                     Rectangle {
                         visible: root.isSelf
-                        width: (parent.width - 8) / 2
-                        height: 36; radius: 8
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 36
+                        radius: 8
                         color: Qt.rgba(1, 1, 1, 0.10)
                         border.color: Qt.rgba(1, 1, 1, 0.14); border.width: 1
                         Row {
@@ -358,7 +377,7 @@ Item {
             }
         }
 
-        // Quiet 1px hairline outer border (no thick white rim)
+        // Quiet 1px hairline outer border
         Rectangle {
             anchors.fill: parent
             radius: 16

@@ -155,3 +155,9 @@ void MessageModel::dismissPinned() {
     m_pinnedId = 0;
     emit pinnedChanged();
 }
+
+void MessageModel::setPinned(int msgId, const QString& text) {
+    m_pinnedId = msgId;
+    m_pinnedText = text;
+    emit pinnedChanged();
+}

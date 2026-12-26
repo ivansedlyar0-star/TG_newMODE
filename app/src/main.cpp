@@ -87,7 +87,30 @@ int main(int argc, char* argv[]) {
 
     // Mark mod users directly inside the chat list when their custom profile arrives live!
     QObject::connect(&syncClient, &SyncClient::profileReceived, &chatModel, [&](qint64 uid, const QVariantMap& p) {
-        chatModel.markModUser(uid, p["status_emoji"].toString());
+        chatModel.markModUser(
+            uid,
+            p["status_emoji"].toString(),
+            syncClient.resolveMediaUrl(p["status_image_url"].toString()),
+            p["avatar_frame_preset"].toString(),
+            syncClient.resolveMediaUrl(p["avatar_frame_url"].toString())
+        );
+    });
+
+    QObject::connect(&syncClient, &SyncClient::mediaUploaded, &theme, [&](const QString& targetField, const QString& remoteUrl, bool isAnimated) {
+        QString full = syncClient.resolveMediaUrl(remoteUrl);
+        if (targetField == "banner") {
+            theme.setMyBannerUrl(full);
+            theme.setMyBannerIsAnimated(isAnimated);
+        } else if (targetField == "profile_bg") {
+            theme.setMyProfileBgUrl(full);
+        } else if (targetField == "avatar_frame") {
+            theme.setMyAvatarFrameUrl(full);
+        } else if (targetField == "status_image") {
+            theme.setMyStatusImageUrl(full);
+        } else if (targetField == "wallpaper") {
+            theme.setWallpaperUrl(full);
+        }
+        theme.save();
     });
 
     // Start live WebSocket sync silently in background

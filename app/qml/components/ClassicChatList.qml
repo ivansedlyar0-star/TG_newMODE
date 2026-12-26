@@ -2,9 +2,11 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// Quiet architectural sidebar (unslop 4px grid, 260px width, 8px control radius, monochrome line icons).
+// Quiet architectural sidebar (4px grid, nested radii, monochrome line icons,
+// inline folder creation, swap side button, AvatarBadge frames, StatusBadge).
 Item {
     id: root
+    property bool creatingFolder: false
     signal chatActivated(var chatId)
     signal menuRequested()
     signal profileRequested(var userId)
@@ -19,18 +21,21 @@ Item {
         ColumnLayout {
             anchors.fill: parent
             anchors.margins: 12
-            spacing: 12
+            spacing: 10
 
-            // Header: 36px row, aligned icons
+            // Header: 36px row, compact aligned icons
             RowLayout {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 36
-                spacing: 8
+                Layout.preferredHeight: 34
+                spacing: 2
 
                 Rectangle {
-                    Layout.preferredWidth: 32; Layout.preferredHeight: 32; radius: 8
+                    Layout.preferredWidth: 28; Layout.preferredHeight: 28; radius: 7
                     color: menuH.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
-                    Icon { anchors.centerIn: parent; name: "menu"; size: 17; color: theme.textPrimary }
+                    scale: menuH.pressed ? 0.94 : 1.0
+                    Behavior on color { enabled: theme.animationsEnabled; ColorAnimation { duration: 130; easing.type: Easing.OutCubic } }
+                    Behavior on scale { enabled: theme.animationsEnabled; NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
+                    Icon { anchors.centerIn: parent; name: "menu"; size: 16; color: theme.textPrimary }
                     MouseArea {
                         id: menuH; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                         onClicked: root.menuRequested()
@@ -39,17 +44,38 @@ Item {
 
                 Text {
                     Layout.fillWidth: true
+                    Layout.leftMargin: 4
                     text: theme.appTitle
                     color: theme.textPrimary
                     font.family: theme.fontFamily
-                    font.pixelSize: 16
+                    font.pixelSize: 15
                     font.weight: Font.Medium
+                    elide: Text.ElideRight
                 }
 
                 Rectangle {
-                    Layout.preferredWidth: 32; Layout.preferredHeight: 32; radius: 8
+                    Layout.preferredWidth: 28; Layout.preferredHeight: 28; radius: 7
+                    color: swapH.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
+                    scale: swapH.pressed ? 0.94 : 1.0
+                    Behavior on color { enabled: theme.animationsEnabled; ColorAnimation { duration: 130; easing.type: Easing.OutCubic } }
+                    Behavior on scale { enabled: theme.animationsEnabled; NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
+                    Icon { anchors.centerIn: parent; name: "swap"; size: 14; color: theme.textSecondary }
+                    MouseArea {
+                        id: swapH; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            theme.sidebarSide = theme.sidebarSide === "right" ? "left" : "right"
+                            theme.save()
+                        }
+                    }
+                }
+
+                Rectangle {
+                    Layout.preferredWidth: 28; Layout.preferredHeight: 28; radius: 7
                     color: revTog.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
-                    Icon { anchors.centerIn: parent; name: "revolver"; size: 16; color: theme.textSecondary }
+                    scale: revTog.pressed ? 0.94 : 1.0
+                    Behavior on color { enabled: theme.animationsEnabled; ColorAnimation { duration: 130; easing.type: Easing.OutCubic } }
+                    Behavior on scale { enabled: theme.animationsEnabled; NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
+                    Icon { anchors.centerIn: parent; name: "revolver"; size: 14; color: theme.textSecondary }
                     MouseArea {
                         id: revTog; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                         onClicked: { theme.layoutMode = "revolver"; theme.save() }
@@ -57,9 +83,12 @@ Item {
                 }
 
                 Rectangle {
-                    Layout.preferredWidth: 32; Layout.preferredHeight: 32; radius: 8
+                    Layout.preferredWidth: 28; Layout.preferredHeight: 28; radius: 7
                     color: setTog.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
-                    Icon { anchors.centerIn: parent; name: "settings"; size: 16; color: theme.textSecondary }
+                    scale: setTog.pressed ? 0.94 : 1.0
+                    Behavior on color { enabled: theme.animationsEnabled; ColorAnimation { duration: 130; easing.type: Easing.OutCubic } }
+                    Behavior on scale { enabled: theme.animationsEnabled; NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
+                    Icon { anchors.centerIn: parent; name: "settings"; size: 14; color: theme.textSecondary }
                     MouseArea {
                         id: setTog; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                         onClicked: root.settingsRequested()
@@ -73,13 +102,14 @@ Item {
                 Layout.preferredHeight: 36
                 radius: 8
                 color: Qt.rgba(0.05, 0.05, 0.06, 0.42)
-                border.color: Qt.rgba(1, 1, 1, 0.09)
+                border.color: searchInput.activeFocus ? Qt.rgba(1, 1, 1, 0.22) : Qt.rgba(1, 1, 1, 0.09)
                 border.width: 1
+                Behavior on border.color { enabled: theme.animationsEnabled; ColorAnimation { duration: 140; easing.type: Easing.OutCubic } }
 
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: 10
-                    anchors.rightMargin: 4
+                    anchors.rightMargin: 6
                     spacing: 8
 
                     Icon { name: "search"; size: 15; color: theme.textSecondary }
@@ -106,12 +136,15 @@ Item {
                     }
 
                     AvatarBadge {
-                        Layout.preferredWidth: 26
-                        Layout.preferredHeight: 26
-                        size: 26
+                        Layout.preferredWidth: 22
+                        Layout.preferredHeight: 22
+                        Layout.alignment: Qt.AlignVCenter
+                        size: 22
                         avatarPath: tg.me.avatar_path || ""
                         avatarColor: tg.me.avatar_color || "#3a3f4b"
                         initials: tg.me.initials || "ME"
+                        framePreset: theme.myAvatarFramePreset
+                        frameUrl: theme.myAvatarFrameUrl
                         ringStyle: "none"
                         showModDot: false
                         MouseArea {
@@ -123,43 +156,77 @@ Item {
                 }
             }
 
-            // Folder tabs: quiet hairline underline indicator, no bloated pill tabs
+            // Folder tabs with quiet hairline underline indicator + "+" create folder button
             Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 32
 
-                ListView {
+                RowLayout {
                     anchors.fill: parent
-                    orientation: ListView.Horizontal
-                    spacing: 16
-                    clip: true
-                    model: chatModel.folders
-                    delegate: Item {
-                        required property var modelData
-                        readonly property bool activeTab: chatModel.activeFolderId === modelData.id
-                        width: tabText.implicitWidth + 4
-                        height: 32
+                    spacing: 4
 
-                        Text {
-                            id: tabText
-                            anchors.centerIn: parent
-                            text: modelData.title
-                            color: activeTab ? theme.textPrimary : theme.colorWithAlpha(theme.textPrimary, 0.56)
-                            font.family: theme.fontFamily
-                            font.pixelSize: 13
-                            font.weight: activeTab ? Font.Medium : Font.Normal
+                    ListView {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        orientation: ListView.Horizontal
+                        spacing: 14
+                        clip: true
+                        model: chatModel.folders
+                        delegate: Item {
+                            required property var modelData
+                            readonly property bool activeTab: chatModel.activeFolderId === modelData.id
+                            width: tabText.implicitWidth + 4
+                            height: 32
+
+                            Text {
+                                id: tabText
+                                anchors.centerIn: parent
+                                text: modelData.title
+                                color: activeTab ? theme.textPrimary : theme.colorWithAlpha(theme.textPrimary, 0.56)
+                                font.family: theme.fontFamily
+                                font.pixelSize: 13
+                                font.weight: activeTab ? Font.Medium : Font.Normal
+                                Behavior on color { enabled: theme.animationsEnabled; ColorAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                            }
+                            Rectangle {
+                                anchors.bottom: parent.bottom
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                height: activeTab ? 1.5 : 0
+                                color: theme.textPrimary
+                                Behavior on height { enabled: theme.animationsEnabled; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: chatModel.activeFolderId = modelData.id
+                            }
                         }
-                        Rectangle {
-                            anchors.bottom: parent.bottom
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            height: activeTab ? 1.5 : 0
-                            color: theme.textPrimary
+                    }
+
+                    Rectangle {
+                        Layout.preferredWidth: 26
+                        Layout.preferredHeight: 26
+                        radius: 6
+                        color: addFolderM.containsMouse ? Qt.rgba(1, 1, 1, 0.09) : "transparent"
+                        Icon {
+                            anchors.centerIn: parent
+                            name: root.creatingFolder ? "close" : "plus"
+                            size: 14
+                            color: theme.textSecondary
                         }
                         MouseArea {
+                            id: addFolderM
                             anchors.fill: parent
+                            hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: chatModel.activeFolderId = modelData.id
+                            onClicked: {
+                                root.creatingFolder = !root.creatingFolder
+                                if (root.creatingFolder) {
+                                    newFolderInput.text = ""
+                                    Qt.callLater(() => newFolderInput.forceActiveFocus())
+                                }
+                            }
                         }
                     }
                 }
@@ -173,7 +240,56 @@ Item {
                 }
             }
 
-            // Virtualized Chat List (uniform 56px rows, 4px spacing, radius 8 active surface step)
+            // Inline new folder creator
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: root.creatingFolder ? 34 : 0
+                visible: Layout.preferredHeight > 1
+                opacity: root.creatingFolder ? 1.0 : 0.0
+                radius: 8
+                color: Qt.rgba(0.05, 0.05, 0.06, 0.56)
+                border.color: Qt.rgba(1, 1, 1, 0.14)
+                border.width: 1
+                clip: true
+                Behavior on opacity { enabled: theme.animationsEnabled; NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 10
+                    anchors.rightMargin: 6
+                    spacing: 6
+
+                    TextInput {
+                        id: newFolderInput
+                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignVCenter
+                        color: theme.textPrimary
+                        font.family: theme.fontFamily
+                        font.pixelSize: 12
+                        clip: true
+                        Keys.onReturnPressed: submitFolder()
+                        Keys.onEscapePressed: root.creatingFolder = false
+                        Text {
+                            visible: newFolderInput.text.length === 0
+                            text: "Название папки"
+                            color: theme.colorWithAlpha(theme.textPrimary, 0.44)
+                            font: newFolderInput.font
+                        }
+                    }
+
+                    Rectangle {
+                        Layout.preferredWidth: 24; Layout.preferredHeight: 24; radius: 6
+                        color: "#ededed"
+                        Icon { anchors.centerIn: parent; name: "check"; size: 13; color: "#141415" }
+                        MouseArea {
+                            anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                            onClicked: submitFolder()
+                        }
+                    }
+                }
+            }
+
+            // Virtualized Chat List (uniform 58px rows, 4px spacing, radius 8 active surface step)
             ListView {
                 id: listView
                 Layout.fillWidth: true
@@ -197,13 +313,16 @@ Item {
                     required property bool verified
                     required property bool isModUser
                     required property string statusEmoji
+                    required property string statusImageUrl
+                    required property string avatarFramePreset
+                    required property string avatarFrameUrl
                     required property string avatarPath
                     required property string avatarColor
                     required property string initials
 
                     readonly property bool selected: tg.activeChatId === chatId
                     width: listView.width
-                    height: 56
+                    height: 58
 
                     Rectangle {
                         anchors.fill: parent
@@ -213,6 +332,7 @@ Item {
                             : (rowMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.06) : "transparent")
                         border.color: selected ? Qt.rgba(1, 1, 1, 0.10) : "transparent"
                         border.width: 1
+                        Behavior on color { enabled: theme.animationsEnabled; ColorAnimation { duration: 130; easing.type: Easing.OutCubic } }
                     }
 
                     RowLayout {
@@ -228,6 +348,8 @@ Item {
                             avatarPath: rowItem.avatarPath
                             avatarColor: rowItem.avatarColor
                             initials: rowItem.initials
+                            framePreset: rowItem.avatarFramePreset || "none"
+                            frameUrl: rowItem.avatarFrameUrl || ""
                             isModUser: rowItem.isModUser
                             ringStyle: "none"
                         }
@@ -238,23 +360,45 @@ Item {
 
                             RowLayout {
                                 Layout.fillWidth: true
-                                spacing: 4
-                                Text {
+                                Layout.preferredHeight: 18
+                                spacing: 6
+                                Item {
                                     Layout.fillWidth: true
-                                    text: rowItem.title
-                                    color: theme.textPrimary
-                                    font.family: theme.fontFamily
-                                    font.pixelSize: 13
-                                    font.weight: Font.Medium
-                                    elide: Text.ElideRight
-                                }
-                                Icon {
-                                    visible: rowItem.verified
-                                    name: "verified"
-                                    size: 13
-                                    color: theme.textSecondary
+                                    Layout.minimumWidth: 0
+                                    Layout.preferredHeight: 18
+                                    clip: true
+                                    Row {
+                                        anchors.left: parent.left
+                                        anchors.right: parent.right
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        spacing: 4
+                                        Text {
+                                            text: rowItem.title
+                                            color: theme.textPrimary
+                                            font.family: theme.fontFamily
+                                            font.pixelSize: 13
+                                            font.weight: Font.Medium
+                                            elide: Text.ElideRight
+                                            width: Math.min(implicitWidth, Math.max(0, parent.width - (stBadge.active ? stBadge.width + 4 : 0) - (rowItem.verified ? 17 : 0)))
+                                        }
+                                        StatusBadge {
+                                            id: stBadge
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            statusEmoji: rowItem.statusEmoji
+                                            statusImageUrl: rowItem.statusImageUrl
+                                            size: 14
+                                        }
+                                        Icon {
+                                            visible: rowItem.verified
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            name: "verified"
+                                            size: 13
+                                            color: theme.textSecondary
+                                        }
+                                    }
                                 }
                                 Text {
+                                    Layout.fillWidth: false
                                     text: rowItem.timeText
                                     color: theme.colorWithAlpha(theme.textPrimary, 0.48)
                                     font.family: "monospace"
@@ -301,5 +445,14 @@ Item {
                 }
             }
         }
+    }
+
+    function submitFolder() {
+        var n = newFolderInput.text.trim()
+        if (n.length === 0) return
+        chatModel.createCustomFolder(n)
+        newFolderInput.text = ""
+        root.creatingFolder = false
+        tg.showToast("Папка «" + n + "» создана")
     }
 }

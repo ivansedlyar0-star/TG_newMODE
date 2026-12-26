@@ -11,6 +11,7 @@
         <file alias="components/MediaLayer.qml">qml/components/MediaLayer.qml</file>
         <file alias="components/GlassPanel.qml">qml/components/GlassPanel.qml</file>
         <file alias="components/AvatarBadge.qml">qml/components/AvatarBadge.qml</file>
+        <file alias="components/StatusBadge.qml">qml/components/StatusBadge.qml</file>
         <file alias="components/SliderRow.qml">qml/components/SliderRow.qml</file>
         <file alias="components/RevolverChatList.qml">qml/components/RevolverChatList.qml</file>
         <file alias="components/ClassicChatList.qml">qml/components/ClassicChatList.qml</file>

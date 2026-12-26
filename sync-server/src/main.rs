@@ -138,11 +138,17 @@ fn sanitize_profile(mut p: UserCustomization, tg_user_id: i64, pubkey: &str, ts:
     p.profile_bg_blur = p.profile_bg_blur.clamp(0.0, 64.0);
     p.name_color = p.name_color.chars().take(32).collect();
     p.status_emoji = p.status_emoji.chars().take(16).collect();
+    p.status_image_url = sanitize_url(&p.status_image_url);
     p.avatar_ring_color = p.avatar_ring_color.chars().take(32).collect();
     p.avatar_ring_style = match p.avatar_ring_style.as_str() {
         "solid" | "glow" | "spin" => p.avatar_ring_style,
         _ => "none".to_string(),
     };
+    p.avatar_frame_preset = match p.avatar_frame_preset.as_str() {
+        "corners" | "orbit" | "cyber" | "aurora" | "halo" | "crystal" => p.avatar_frame_preset,
+        _ => "none".to_string(),
+    };
+    p.avatar_frame_url = sanitize_url(&p.avatar_frame_url);
     p.bio_text = p.bio_text.chars().take(320).collect();
     p.bio_font = p.bio_font.chars().take(64).collect();
     p.bio_color = p.bio_color.chars().take(32).collect();
@@ -654,8 +660,11 @@ mod tests {
             profile_bg_blur: 20.0,
             name_color: "#ffffff".into(),
             status_emoji: "🥀".into(),
+            status_image_url: "".into(),
             avatar_ring_color: "#ff85c0".into(),
             avatar_ring_style: "spin".into(),
+            avatar_frame_preset: "orbit".into(),
+            avatar_frame_url: "".into(),
             bio_text: "Sometimes I give myself the creeps.".into(),
             bio_font: "serif".into(),
             bio_color: "#f0f2ff".into(),

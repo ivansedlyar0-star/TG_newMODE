@@ -1,14 +1,18 @@
 #include "tgbridge.h"
 #include "tgcore.h"
 
+#include <QClipboard>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
+#include <QGuiApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMetaObject>
 #include <QTimer>
+#include <QUrl>
 
 static void coreEventTrampoline(const char* json_event, void* user_data) {
     if (!json_event || !user_data) return;
@@ -272,6 +276,68 @@ void TgBridge::updateBio(const QString& bio) {
     }
 }
 
+void TgBridge::copyText(const QString& text) {
+    if (auto* cb = QGuiApplication::clipboard()) {
+        cb->setText(text);
+        showToast(QStringLiteral("Скопировано"));
+    }
+}
+
+void TgBridge::sendAttachment(const QString& filePathOrUrl) {
+    if (m_activeChatId == 0) return;
+    QUrl u(filePathOrUrl);
+    QString path = u.isLocalFile() ? u.toLocalFile() : filePathOrUrl;
+    QFileInfo fi(path);
+    if (!fi.exists()) {
+        showToast(QStringLiteral("Файл не найден"));
+        return;
+    }
+    QString lower = fi.fileName().toLower();
+    QString mtype = (lower.endsWith(".png") || lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".webp") || lower.endsWith(".gif"))
+        ? "photo"
+        : ((lower.endsWith(".mp4") || lower.endsWith(".webm")) ? "video" : "document");
+
+    if (m_previewMode) {
+        MessageItem m;
+        m.id = ++m_nextPreviewMsgId;
+        m.chatId = m_activeChatId;
+        m.senderId = 7770001;
+        m.senderName = m_me["display_name"].toString();
+        m.text = (mtype == "photo") ? "" : fi.fileName();
+        m.date = QDateTime::currentSecsSinceEpoch();
+        m.outgoing = true;
+        m.read = true;
+        m.mediaType = mtype;
+        m.mediaPath = path;
+        m_previewMessages[m_activeChatId].append(m);
+        m_messages->appendMessage(m);
+        m_chats->updateLastMessage(m_activeChatId, (mtype == "photo") ? QStringLiteral("Фотография") : fi.fileName(), m.date, m.id, true, false);
+        showToast(QStringLiteral("Вложение добавлено"));
+    } else {
+        showToast(QStringLiteral("Файл выбран: ") + fi.fileName());
+    }
+}
+
+void TgBridge::pinMessage(int msgId, const QString& previewText) {
+    if (m_activeChatId == 0) return;
+    m_messages->setPinned(msgId, previewText);
+    showToast(QStringLiteral("Сообщение закреплено"));
+}
+
+QVariantMap TgBridge::lastOutgoingInfo() const {
+    if (!m_messages) return {};
+    for (int i = m_messages->rowCount() - 1; i >= 0; --i) {
+        QModelIndex idx = m_messages->index(i);
+        if (m_messages->data(idx, MessageModel::OutgoingRole).toBool()) {
+            return {
+                {"id", m_messages->data(idx, MessageModel::IdRole).toInt()},
+                {"text", m_messages->data(idx, MessageModel::TextRole).toString()},
+            };
+        }
+    }
+    return {};
+}
+
 QString TgBridge::devicePubkey() const {
     if (!m_handle) return "";
     char* s = tgcore_get_pubkey(m_handle);
@@ -448,27 +514,53 @@ void TgBridge::seedPreviewData() {
         {"initials", QStringLiteral("ИГ")},
     };
 
+    auto makeChat = [](qint64 id, const QString& title, const QString& user, const QString& kind,
+                       const QString& lastMsg, qint64 date, int lastId, int unread, int readMax,
+                       bool lastOut, bool pinned, bool muted, bool verified, bool isMod,
+                       const QString& statusEmoji, const QString& framePreset, const QString& color) {
+        ChatItem c;
+        c.id = id;
+        c.bareId = id;
+        c.title = title;
+        c.username = user;
+        c.kind = kind;
+        c.lastMessage = lastMsg;
+        c.lastDate = date;
+        c.lastMsgId = lastId;
+        c.unreadCount = unread;
+        c.outboxReadMaxId = readMax;
+        c.lastOutgoing = lastOut;
+        c.pinned = pinned;
+        c.muted = muted;
+        c.verified = verified;
+        c.isModUser = isMod;
+        c.statusEmoji = statusEmoji;
+        c.avatarFramePreset = framePreset;
+        c.avatarColor = color;
+        return c;
+    };
+
     QVector<ChatItem> chats = {
-        {1002, 1002, QStringLiteral("Генерал Майонез"), "gen_mayo", "user",
-         QStringLiteral("https://github.com/ivansedlyar0-star/TG_newMODE"), now - 60, 12, 0, 12, true, true, false, false, true, "📌", "", "#7E93C2"},
-        {1001, 1001, QStringLiteral("Ваня ❤️"), "vanya_dev", "user",
-         QStringLiteral("А за счёт чего скорость то?"), now - 120, 40, 2, 38, false, true, false, false, true, "⚡", "", "#B48EAD"},
-        {1003, 1003, QStringLiteral("Vlada"), "vlada_k", "user",
-         QStringLiteral("Пасиба большое"), now - 300, 18, 0, 18, true, false, false, false, true, "🌸", "", "#BF616A"},
-        {1004, 1004, QStringLiteral("Дима"), "dima_net", "user",
-         QStringLiteral("При переносе в серую зону аккаунт выключается"), now - 900, 25, 1, 25, true, false, false, false, false, "", "", "#5E81AC"},
-        {1005, 1005, QStringLiteral("Telegram"), "telegram", "channel",
-         QStringLiteral("Код для входа в Telegram: •••••"), now - 1800, 5, 0, 0, false, false, false, true, false, "", "", "#2AABEE"},
-        {1006, 1006, QStringLiteral("Interpol - ДРУЖИНА"), "interpol_chat", "group",
-         QStringLiteral("Крокодил с Рисунками: 🎉🔥"), now - 2400, 99, 1, 0, false, false, true, false, false, "", "", "#4C566A"},
-        {1007, 1007, QStringLiteral("Поступашки - Олимпиады"), "postupashki", "channel",
-         QStringLiteral("Камрады, появились баллы!"), now - 3600, 77, 0, 0, false, false, false, true, false, "", "", "#88C0D0"},
-        {1008, 1008, QStringLiteral("БВИ по мемам"), "bvi_memes", "channel",
-         QStringLiteral("Фотография"), now - 5400, 33, 0, 0, false, false, true, false, false, "", "", "#D08770"},
-        {1009, 1009, QStringLiteral("Лачуга Dev"), "lachuga_dev", "group",
-         QStringLiteral("Новый релиз Qt 6 + Rust MTProto!"), now - 7200, 14, 4, 0, false, false, false, false, true, "🦀", "", "#A3BE8C"},
-        {1010, 1010, QStringLiteral("Анонимные сообщения"), "anon_bot", "user",
-         QStringLiteral("У тебя новое анонимное сообщение"), now - 8900, 8, 0, 0, false, false, false, false, false, "", "", "#00BCD4"},
+        makeChat(1002, QStringLiteral("Генерал Майонез"), "gen_mayo", "user",
+                 QStringLiteral("https://github.com/ivansedlyar0-star/TG_newMODE"), now - 60, 12, 0, 12, true, true, false, false, true, "📌", "corners", "#7E93C2"),
+        makeChat(1001, QStringLiteral("Ваня ❤️"), "vanya_dev", "user",
+                 QStringLiteral("А за счёт чего скорость то?"), now - 120, 40, 2, 38, false, true, false, false, true, "⚡", "orbit", "#B48EAD"),
+        makeChat(1003, QStringLiteral("Vlada"), "vlada_k", "user",
+                 QStringLiteral("Пасиба большое"), now - 300, 18, 0, 18, true, false, false, false, true, "🌸", "aurora", "#BF616A"),
+        makeChat(1004, QStringLiteral("Дима"), "dima_net", "user",
+                 QStringLiteral("При переносе в серую зону аккаунт выключается"), now - 900, 25, 1, 25, true, false, false, false, false, "", "none", "#5E81AC"),
+        makeChat(1005, QStringLiteral("Telegram"), "telegram", "channel",
+                 QStringLiteral("Код для входа в Telegram: •••••"), now - 1800, 5, 0, 0, false, false, false, true, false, "", "none", "#2AABEE"),
+        makeChat(1006, QStringLiteral("Interpol - ДРУЖИНА"), "interpol_chat", "group",
+                 QStringLiteral("Крокодил с Рисунками: 🎉🔥"), now - 2400, 99, 1, 0, false, false, true, false, false, "", "none", "#4C566A"),
+        makeChat(1007, QStringLiteral("Поступашки - Олимпиады"), "postupashki", "channel",
+                 QStringLiteral("Камрады, появились баллы!"), now - 3600, 77, 0, 0, false, false, false, true, false, "", "none", "#88C0D0"),
+        makeChat(1008, QStringLiteral("БВИ по мемам"), "bvi_memes", "channel",
+                 QStringLiteral("Фотография"), now - 5400, 33, 0, 0, false, false, true, false, false, "", "none", "#D08770"),
+        makeChat(1009, QStringLiteral("Лачуга Dev"), "lachuga_dev", "group",
+                 QStringLiteral("Новый релиз Qt 6 + Rust MTProto!"), now - 7200, 14, 4, 0, false, false, false, false, true, "🦀", "cyber", "#A3BE8C"),
+        makeChat(1010, QStringLiteral("Анонимные сообщения"), "anon_bot", "user",
+                 QStringLiteral("У тебя новое анонимное сообщение"), now - 8900, 8, 0, 0, false, false, false, false, false, "", "none", "#00BCD4"),
     };
     m_chats->setChats(std::move(chats));
 
@@ -525,7 +617,10 @@ void TgBridge::populatePreviewProfiles(QHash<qint64, QVariantMap>& outProfiles) 
         {"name_color", "#FFE0F2"},
         {"status_emoji", "⚡"},
         {"avatar_ring_color", "#FF8BC2"},
-        {"avatar_ring_style", "spin"},
+        {"avatar_ring_style", "solid"},
+        {"avatar_frame_preset", "orbit"},
+        {"avatar_frame_url", ""},
+        {"status_image_url", ""},
         {"bio_text", QStringLiteral("Любитель прозрачного стекла и 120 FPS.")},
         {"bio_font", "Inter"},
         {"bio_color", "#F2E9FF"},
@@ -564,7 +659,10 @@ void TgBridge::populatePreviewProfiles(QHash<qint64, QVariantMap>& outProfiles) 
         {"name_color", "#E6EEFF"},
         {"status_emoji", "📌"},
         {"avatar_ring_color", "#8EA4FF"},
-        {"avatar_ring_style", "glow"},
+        {"avatar_ring_style", "solid"},
+        {"avatar_frame_preset", "corners"},
+        {"avatar_frame_url", ""},
+        {"status_image_url", ""},
         {"bio_text", QStringLiteral("NERV // EVA-00 custom profile synced.")},
         {"bio_font", "monospace"},
         {"bio_color", "#D2DDF7"},

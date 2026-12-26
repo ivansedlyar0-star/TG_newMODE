@@ -32,9 +32,15 @@ pub struct UserCustomization {
     #[serde(default)]
     pub status_emoji: String,
     #[serde(default)]
+    pub status_image_url: String,
+    #[serde(default)]
     pub avatar_ring_color: String,
     #[serde(default)]
     pub avatar_ring_style: String, // "none" | "solid" | "glow" | "spin"
+    #[serde(default)]
+    pub avatar_frame_preset: String, // "none" | "corners" | "orbit" | "cyber" | "aurora" | "halo" | "crystal"
+    #[serde(default)]
+    pub avatar_frame_url: String,
     #[serde(default)]
     pub bio_text: String,
     #[serde(default)]

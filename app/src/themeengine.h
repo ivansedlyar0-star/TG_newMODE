@@ -17,6 +17,9 @@ class ThemeEngine : public QObject {
     Q_PROPERTY(double revolverCardHeight READ revolverCardHeight WRITE setRevolverCardHeight NOTIFY changed)
     Q_PROPERTY(double revolverRadius READ revolverRadius WRITE setRevolverRadius NOTIFY changed)
     Q_PROPERTY(double revolverSpacing READ revolverSpacing WRITE setRevolverSpacing NOTIFY changed)
+    Q_PROPERTY(double sidebarWidth READ sidebarWidth WRITE setSidebarWidth NOTIFY changed)
+    Q_PROPERTY(QString sidebarSide READ sidebarSide WRITE setSidebarSide NOTIFY changed)
+    Q_PROPERTY(double revolverOffsetX READ revolverOffsetX WRITE setRevolverOffsetX NOTIFY changed)
 
     // Global wallpaper (static / animated GIF / MP4 / WebM / GPU shader)
     Q_PROPERTY(QString wallpaperUrl READ wallpaperUrl WRITE setWallpaperUrl NOTIFY changed)
@@ -75,6 +78,9 @@ class ThemeEngine : public QObject {
     Q_PROPERTY(double myProfileBgBlur READ myProfileBgBlur WRITE setMyProfileBgBlur NOTIFY profileCustomChanged)
     Q_PROPERTY(QString myNameColor READ myNameColor WRITE setMyNameColor NOTIFY profileCustomChanged)
     Q_PROPERTY(QString myStatusEmoji READ myStatusEmoji WRITE setMyStatusEmoji NOTIFY profileCustomChanged)
+    Q_PROPERTY(QString myStatusImageUrl READ myStatusImageUrl WRITE setMyStatusImageUrl NOTIFY profileCustomChanged)
+    Q_PROPERTY(QString myAvatarFramePreset READ myAvatarFramePreset WRITE setMyAvatarFramePreset NOTIFY profileCustomChanged)
+    Q_PROPERTY(QString myAvatarFrameUrl READ myAvatarFrameUrl WRITE setMyAvatarFrameUrl NOTIFY profileCustomChanged)
     Q_PROPERTY(QString myAvatarRingColor READ myAvatarRingColor WRITE setMyAvatarRingColor NOTIFY profileCustomChanged)
     Q_PROPERTY(QString myAvatarRingStyle READ myAvatarRingStyle WRITE setMyAvatarRingStyle NOTIFY profileCustomChanged)
     Q_PROPERTY(QString myBioText READ myBioText WRITE setMyBioText NOTIFY profileCustomChanged)
@@ -100,6 +106,9 @@ public:
     double revolverCardHeight() const { return m_revolverCardHeight; }
     double revolverRadius() const { return m_revolverRadius; }
     double revolverSpacing() const { return m_revolverSpacing; }
+    double sidebarWidth() const { return m_sidebarWidth; }
+    QString sidebarSide() const { return m_sidebarSide; }
+    double revolverOffsetX() const { return m_revolverOffsetX; }
     QString wallpaperUrl() const { return m_wallpaperUrl; }
     QString wallpaperKind() const { return m_wallpaperKind; }
     double wallpaperDim() const { return m_wallpaperDim; }
@@ -147,6 +156,9 @@ public:
     double myProfileBgBlur() const { return m_myProfileBgBlur; }
     QString myNameColor() const { return m_myNameColor; }
     QString myStatusEmoji() const { return m_myStatusEmoji; }
+    QString myStatusImageUrl() const { return m_myStatusImageUrl; }
+    QString myAvatarFramePreset() const { return m_myAvatarFramePreset; }
+    QString myAvatarFrameUrl() const { return m_myAvatarFrameUrl; }
     QString myAvatarRingColor() const { return m_myAvatarRingColor; }
     QString myAvatarRingStyle() const { return m_myAvatarRingStyle; }
     QString myBioText() const { return m_myBioText; }
@@ -167,6 +179,9 @@ public:
     void setRevolverCardHeight(double v);
     void setRevolverRadius(double v);
     void setRevolverSpacing(double v);
+    void setSidebarWidth(double v);
+    void setSidebarSide(const QString& v);
+    void setRevolverOffsetX(double v);
     void setWallpaperUrl(const QString& v);
     void setWallpaperKind(const QString& v);
     void setWallpaperDim(double v);
@@ -212,6 +227,9 @@ public:
     void setMyProfileBgBlur(double v);
     void setMyNameColor(const QString& v);
     void setMyStatusEmoji(const QString& v);
+    void setMyStatusImageUrl(const QString& v);
+    void setMyAvatarFramePreset(const QString& v);
+    void setMyAvatarFrameUrl(const QString& v);
     void setMyAvatarRingColor(const QString& v);
     void setMyAvatarRingStyle(const QString& v);
     void setMyBioText(const QString& v);
@@ -260,6 +278,9 @@ private:
     double m_revolverCardHeight = 96.0;
     double m_revolverRadius = 48.0;
     double m_revolverSpacing = 12.0;
+    double m_sidebarWidth = 0.0; // 0 = responsive auto width
+    QString m_sidebarSide = "left"; // "left" | "right"
+    double m_revolverOffsetX = 0.0;
 
     QString m_wallpaperUrl = "qrc:/presets/rei_bg.jpg";
     QString m_wallpaperKind = "image";
@@ -311,6 +332,9 @@ private:
     double m_myProfileBgBlur = 24.0;
     QString m_myNameColor = "#ededed";
     QString m_myStatusEmoji = "";
+    QString m_myStatusImageUrl = "";
+    QString m_myAvatarFramePreset = "corners";
+    QString m_myAvatarFrameUrl = "";
     QString m_myAvatarRingColor = "#ededed";
     QString m_myAvatarRingStyle = "none";
     QString m_myBioText = "Sometimes I give myself the creeps.";

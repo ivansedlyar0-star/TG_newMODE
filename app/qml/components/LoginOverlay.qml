@@ -9,7 +9,9 @@ Item {
     property int authTab: 0 // 0: TG Web, 1: API ID
     anchors.fill: parent
     z: 300
-    visible: tg.authState !== "ready"
+    opacity: tg.authState !== "ready" ? 1.0 : 0.0
+    visible: opacity > 0.005
+    Behavior on opacity { enabled: theme.animationsEnabled; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
 
     Rectangle {
         anchors.fill: parent
@@ -25,6 +27,8 @@ Item {
         color: Qt.rgba(0.098, 0.098, 0.106, 0.96) // #19191b
         border.color: Qt.rgba(0.93, 0.93, 0.93, 0.09)
         border.width: 1
+        scale: tg.authState !== "ready" ? 1.0 : 0.97
+        Behavior on scale { enabled: theme.animationsEnabled; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
 
         Column {
             id: contentCol

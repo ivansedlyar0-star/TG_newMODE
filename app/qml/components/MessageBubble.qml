@@ -14,17 +14,30 @@ Item {
     required property string mediaType
     required property string mediaPath
     required property string senderName
+
+    property string highlightQuery: ""
+    property var reactionList: []
+    property bool reactPickerOpen: false
+
     signal replyRequested(int id, string sender, string preview)
+    signal editRequested(int id, string text)
+    signal copyRequested(string text)
+    signal pinRequested(int id, string preview)
     signal deleteRequested(int id)
+    signal reactionToggled(int id, string emoji)
 
     readonly property real bubbleOpacity: root.outgoing ? theme.bubbleOutOpacity : theme.bubbleInOpacity
     readonly property string bubbleColor: root.outgoing ? theme.bubbleOutColor : theme.bubbleInColor
     readonly property string msgTextColor: root.outgoing ? theme.bubbleTextOutColor : theme.bubbleTextInColor
     readonly property bool isFullyTransparent: bubbleOpacity <= 0.02
+    readonly property bool searchMatch: root.highlightQuery.length > 0 && root.text.toLowerCase().indexOf(root.highlightQuery.toLowerCase()) >= 0
+    readonly property bool searchDimmed: root.highlightQuery.length > 0 && !searchMatch
     readonly property real maxBubbleWidth: Math.max(180, (ListView.view ? ListView.view.width : 500) * 0.76)
 
     width: ListView.view ? ListView.view.width : 500
-    height: bubbleRect.height + 4
+    height: bubbleRect.height + (root.reactionList && root.reactionList.length > 0 ? 28 : 4)
+    opacity: root.searchDimmed ? 0.34 : 1.0
+    Behavior on opacity { enabled: theme.animationsEnabled; NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
 
     Rectangle {
         id: bubbleRect
@@ -38,8 +51,10 @@ Item {
         radius: Math.min(20, theme.bubbleRadius)
 
         color: theme.colorWithAlpha(root.bubbleColor, root.bubbleOpacity)
-        border.width: root.isFullyTransparent ? (bubbleHover.containsMouse ? 1.0 : 0.0) : theme.bubbleBorderWidth
-        border.color: theme.colorWithAlpha("#ededed", root.isFullyTransparent ? 0.24 : Math.min(0.14, root.bubbleOpacity * 0.16 + 0.04))
+        border.width: root.searchMatch ? 1.5 : (root.isFullyTransparent ? (bubbleHover.containsMouse ? 1.0 : 0.0) : theme.bubbleBorderWidth)
+        border.color: root.searchMatch
+            ? theme.accentColor
+            : theme.colorWithAlpha("#ededed", root.isFullyTransparent ? 0.24 : Math.min(0.14, root.bubbleOpacity * 0.16 + 0.04))
 
         Column {
             id: contentCol
@@ -97,26 +112,33 @@ Item {
             // Inline media slot
             Rectangle {
                 visible: root.mediaType.length > 0
-                width: root.mediaPath.length > 0 ? Math.min(240, root.maxBubbleWidth - 24) : 156
-                height: root.mediaPath.length > 0 ? 168 : 36
+                width: root.mediaPath.length > 0 ? Math.min(240, root.maxBubbleWidth - 24) : 168
+                height: root.mediaPath.length > 0 && (root.mediaType === "photo" || root.mediaType === "image") ? 168 : 36
                 radius: 8
                 clip: true
                 color: Qt.rgba(0, 0, 0, 0.28)
 
                 Image {
                     anchors.fill: parent
-                    source: root.mediaPath.length > 0 ? ("file://" + root.mediaPath) : ""
-                    visible: root.mediaPath.length > 0
+                    source: root.mediaPath.length > 0 ? (root.mediaPath.startsWith("file:") ? root.mediaPath : ("file://" + root.mediaPath)) : ""
+                    visible: root.mediaPath.length > 0 && (root.mediaType === "photo" || root.mediaType === "image")
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
                 }
                 Row {
                     anchors.centerIn: parent
-                    visible: root.mediaPath.length === 0
+                    visible: root.mediaPath.length === 0 || (root.mediaType !== "photo" && root.mediaType !== "image")
                     spacing: 6
-                    Icon { name: root.mediaType === "photo" ? "image" : (root.mediaType === "voice" ? "mic" : "paperclip"); size: 14; color: root.msgTextColor; anchors.verticalCenter: parent.verticalCenter }
+                    Icon {
+                        name: (root.mediaType === "photo" || root.mediaType === "image") ? "image" : (root.mediaType === "voice" ? "mic" : "paperclip")
+                        size: 14
+                        color: root.msgTextColor
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
                     Text {
-                        text: root.mediaType === "photo" ? "Фото" : (root.mediaType === "video" ? "Видео" : (root.mediaType === "voice" ? "Аудио" : "Файл"))
+                        text: (root.mediaType === "photo" || root.mediaType === "image") ? "Фото"
+                            : (root.mediaType === "video" ? "Видео"
+                            : (root.mediaType === "voice" ? "Аудио" : "Файл"))
                         color: root.msgTextColor
                         font.pixelSize: 12
                         anchors.verticalCenter: parent.verticalCenter
@@ -174,28 +196,139 @@ Item {
             }
         }
 
-        // Quiet hover actions (reply / trash line icons)
+        // Reaction strip below bubble
         Row {
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.right: root.outgoing ? parent.left : undefined
-            anchors.left: root.outgoing ? undefined : parent.right
-            anchors.rightMargin: 6
-            anchors.leftMargin: 6
+            visible: root.reactionList && root.reactionList.length > 0
+            anchors.top: parent.bottom
+            anchors.topMargin: 3
+            anchors.right: root.outgoing ? parent.right : undefined
+            anchors.left: root.outgoing ? undefined : parent.left
             spacing: 4
-            visible: bubbleHover.containsMouse
+            Repeater {
+                model: root.reactionList || []
+                Rectangle {
+                    required property var modelData
+                    height: 20
+                    width: rRow.implicitWidth + 10
+                    radius: 6
+                    color: modelData.mine ? Qt.rgba(0.93, 0.93, 0.93, 0.22) : Qt.rgba(0.09, 0.09, 0.10, 0.72)
+                    border.color: modelData.mine ? Qt.rgba(0.93, 0.93, 0.93, 0.36) : Qt.rgba(1, 1, 1, 0.10)
+                    border.width: 1
+                    Row {
+                        id: rRow
+                        anchors.centerIn: parent
+                        spacing: 3
+                        Text { text: modelData.emoji; font.pixelSize: 11 }
+                        Text { text: String(modelData.count); color: "#ededed"; font.family: "monospace"; font.pixelSize: 10 }
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.reactionToggled(root.msgId, modelData.emoji)
+                    }
+                }
+            }
+        }
+
+        // Quick reaction popover on hover button click
+        Rectangle {
+            visible: root.reactPickerOpen
+            opacity: root.reactPickerOpen ? 1.0 : 0.0
+            anchors.bottom: actionBar.top
+            anchors.bottomMargin: 4
+            anchors.right: root.outgoing ? parent.right : undefined
+            anchors.left: root.outgoing ? undefined : parent.left
+            height: 30
+            width: quickReacts.implicitWidth + 8
+            radius: 8
+            color: Qt.rgba(0.09, 0.09, 0.10, 0.96)
+            border.color: Qt.rgba(1, 1, 1, 0.12)
+            border.width: 1
+            z: 30
+            Behavior on opacity { enabled: theme.animationsEnabled; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+
+            Row {
+                id: quickReacts
+                anchors.centerIn: parent
+                spacing: 2
+                Repeater {
+                    model: ["👍", "❤️", "🔥", "😂", "👏", "💯"]
+                    Rectangle {
+                        required property string modelData
+                        width: 26; height: 24; radius: 6
+                        color: rm.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : "transparent"
+                        Text { anchors.centerIn: parent; text: modelData; font.pixelSize: 13 }
+                        MouseArea {
+                            id: rm
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                root.reactionToggled(root.msgId, modelData)
+                                root.reactPickerOpen = false
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Quiet hover actions floating at bubble top edge (never clips past ChatView edges)
+        Row {
+            id: actionBar
+            anchors.bottom: parent.top
+            anchors.bottomMargin: 3
+            anchors.right: root.outgoing ? parent.right : undefined
+            anchors.left: root.outgoing ? undefined : parent.left
+            spacing: 2
+            z: 25
+            opacity: (bubbleHover.containsMouse || actionHover.hovered || root.reactPickerOpen) ? 1.0 : 0.0
+            visible: opacity > 0.01
+            Behavior on opacity { enabled: theme.animationsEnabled; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+
+            HoverHandler { id: actionHover }
 
             Rectangle {
-                width: 24; height: 24; radius: 6
-                color: Qt.rgba(0.08, 0.08, 0.09, 0.80)
+                width: 22; height: 22; radius: 6
+                color: Qt.rgba(0.08, 0.08, 0.09, 0.84)
                 border.color: Qt.rgba(1, 1, 1, 0.10); border.width: 1
-                Icon { anchors.centerIn: parent; name: "reply"; size: 13; color: "#ededed" }
+                Icon { anchors.centerIn: parent; name: "smile"; size: 12; color: "#ededed" }
+                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.reactPickerOpen = !root.reactPickerOpen }
+            }
+            Rectangle {
+                width: 22; height: 22; radius: 6
+                color: Qt.rgba(0.08, 0.08, 0.09, 0.84)
+                border.color: Qt.rgba(1, 1, 1, 0.10); border.width: 1
+                Icon { anchors.centerIn: parent; name: "reply"; size: 12; color: "#ededed" }
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.replyRequested(root.msgId, root.senderName, root.text.slice(0, 56)) }
             }
             Rectangle {
-                width: 24; height: 24; radius: 6
-                color: Qt.rgba(0.08, 0.08, 0.09, 0.80)
+                visible: root.outgoing
+                width: 22; height: 22; radius: 6
+                color: Qt.rgba(0.08, 0.08, 0.09, 0.84)
                 border.color: Qt.rgba(1, 1, 1, 0.10); border.width: 1
-                Icon { anchors.centerIn: parent; name: "trash"; size: 13; color: "#e57376" }
+                Icon { anchors.centerIn: parent; name: "edit"; size: 12; color: "#ededed" }
+                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.editRequested(root.msgId, root.text) }
+            }
+            Rectangle {
+                width: 22; height: 22; radius: 6
+                color: Qt.rgba(0.08, 0.08, 0.09, 0.84)
+                border.color: Qt.rgba(1, 1, 1, 0.10); border.width: 1
+                Icon { anchors.centerIn: parent; name: "copy"; size: 12; color: "#ededed" }
+                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.copyRequested(root.text) }
+            }
+            Rectangle {
+                width: 22; height: 22; radius: 6
+                color: Qt.rgba(0.08, 0.08, 0.09, 0.84)
+                border.color: Qt.rgba(1, 1, 1, 0.10); border.width: 1
+                Icon { anchors.centerIn: parent; name: "pin"; size: 12; color: "#ededed" }
+                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.pinRequested(root.msgId, root.text.slice(0, 72)) }
+            }
+            Rectangle {
+                width: 22; height: 22; radius: 6
+                color: Qt.rgba(0.08, 0.08, 0.09, 0.84)
+                border.color: Qt.rgba(1, 1, 1, 0.10); border.width: 1
+                Icon { anchors.centerIn: parent; name: "trash"; size: 12; color: "#e57376" }
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.deleteRequested(root.msgId) }
             }
         }

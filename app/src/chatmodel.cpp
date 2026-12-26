@@ -32,6 +32,9 @@ QVariant ChatModel::data(const QModelIndex& index, int role) const {
     case VerifiedRole: return c.verified;
     case IsModUserRole: return c.isModUser;
     case StatusEmojiRole: return c.statusEmoji;
+    case StatusImageUrlRole: return c.statusImageUrl;
+    case AvatarFramePresetRole: return c.avatarFramePreset;
+    case AvatarFrameUrlRole: return c.avatarFrameUrl;
     case AvatarPathRole: return c.avatarPath;
     case AvatarColorRole: return c.avatarColor;
     case InitialsRole: return computeInitials(c.title);
@@ -56,6 +59,9 @@ QHash<int, QByteArray> ChatModel::roleNames() const {
         {VerifiedRole, "verified"},
         {IsModUserRole, "isModUser"},
         {StatusEmojiRole, "statusEmoji"},
+        {StatusImageUrlRole, "statusImageUrl"},
+        {AvatarFramePresetRole, "avatarFramePreset"},
+        {AvatarFrameUrlRole, "avatarFrameUrl"},
         {AvatarPathRole, "avatarPath"},
         {AvatarColorRole, "avatarColor"},
         {InitialsRole, "initials"},
@@ -141,16 +147,19 @@ void ChatModel::updateAvatar(qint64 peerId, const QString& path) {
     }
 }
 
-void ChatModel::markModUser(qint64 userId, const QString& statusEmoji) {
+void ChatModel::markModUser(qint64 userId, const QString& statusEmoji, const QString& statusImageUrl, const QString& framePreset, const QString& frameUrl) {
     auto it = m_allIndex.find(userId);
     if (it == m_allIndex.end()) return;
     int idx = it.value();
     m_all[idx].isModUser = true;
     m_all[idx].statusEmoji = statusEmoji;
+    m_all[idx].statusImageUrl = statusImageUrl;
+    m_all[idx].avatarFramePreset = framePreset;
+    m_all[idx].avatarFrameUrl = frameUrl;
     int vis = m_visible.indexOf(idx);
     if (vis >= 0) {
         QModelIndex mi = index(vis);
-        emit dataChanged(mi, mi, {IsModUserRole, StatusEmojiRole});
+        emit dataChanged(mi, mi, {IsModUserRole, StatusEmojiRole, StatusImageUrlRole, AvatarFramePresetRole, AvatarFrameUrlRole});
     }
 }
 
@@ -176,7 +185,9 @@ QVariantMap ChatModel::getById(qint64 chatId) const {
         {"chatId", c.id}, {"bareId", c.bareId}, {"title", c.title},
         {"username", c.username}, {"kind", c.kind}, {"avatarPath", c.avatarPath},
         {"avatarColor", c.avatarColor}, {"initials", computeInitials(c.title)},
-        {"isModUser", c.isModUser}, {"statusEmoji", c.statusEmoji}, {"verified", c.verified},
+        {"isModUser", c.isModUser}, {"statusEmoji", c.statusEmoji},
+        {"statusImageUrl", c.statusImageUrl}, {"avatarFramePreset", c.avatarFramePreset},
+        {"avatarFrameUrl", c.avatarFrameUrl}, {"verified", c.verified},
         {"lastMessage", c.lastMessage}, {"unreadCount", c.unreadCount},
         {"readStatus", readSt}, {"pinned", c.pinned}, {"timeText", formatTime(c.lastDate)},
     };

@@ -17,6 +17,10 @@ ApplicationWindow {
     property var profileData: ({})
     property bool settingsOpen: initialOpenSettings
 
+    readonly property bool isRightSidebar: theme.sidebarSide === "right"
+    readonly property int gapWidth: theme.layoutMode === "revolver" ? 14 : 10
+    readonly property real workspaceMargin: theme.layoutMode === "revolver" ? 16 : 12
+
     Component.onCompleted: {
         if (profileOpen) {
             profileData = tg.me
@@ -60,7 +64,7 @@ ApplicationWindow {
         }
     }
 
-    // Keyboard shortcuts: Ctrl+, settings, Ctrl+R switch Revolver/Classic, Esc close modals
+    // Keyboard shortcuts: Ctrl+, settings, Ctrl+L Revolver/Classic, Ctrl+Shift+S swap panel side, Ctrl+F search chat, Esc close modals
     Item {
         anchors.fill: parent
         focus: true
@@ -74,11 +78,17 @@ ApplicationWindow {
                 theme.layoutMode = (theme.layoutMode === "revolver") ? "classic" : "revolver"
                 theme.save()
                 tg.showToast(theme.layoutMode === "revolver" ? "Режим: Револьвер" : "Режим: Классический")
+            } else if ((ev.modifiers & Qt.ControlModifier) && (ev.modifiers & Qt.ShiftModifier) && ev.key === Qt.Key_S) {
+                theme.sidebarSide = (theme.sidebarSide === "right") ? "left" : "right"
+                theme.save()
+                tg.showToast(theme.sidebarSide === "right" ? "Панель чатов: справа" : "Панель чатов: слева")
+            } else if ((ev.modifiers & Qt.ControlModifier) && ev.key === Qt.Key_F) {
+                chatView.toggleSearch()
             }
         }
     }
 
-    // 1. GLOBAL WALLPAPER LAYER (static image / GIF / MP4 / WebM / procedural shader!)
+    // 1. GLOBAL WALLPAPER LAYER (static image / GIF / MP4 / WebM / procedural shader)
     MediaLayer {
         anchors.fill: parent
         sourceUrl: theme.wallpaperUrl
@@ -89,22 +99,34 @@ ApplicationWindow {
         active: win.visibility !== Window.Minimized
     }
 
-    // 2. MAIN WORKSPACE: Revolver mode OR Classic Sakura glass mode!
+    // 2. MAIN WORKSPACE: Revolver mode OR Classic Sakura glass mode, movable left/right + resizable!
     Item {
+        id: workspace
         anchors.fill: parent
-        anchors.margins: theme.layoutMode === "revolver" ? 18 : 12
+        anchors.margins: win.workspaceMargin
         visible: tg.authState === "ready"
+        opacity: tg.authState === "ready" ? 1.0 : 0.0
+        Behavior on opacity { enabled: theme.animationsEnabled; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
 
-        // Left Chat List — only instantiates active mode (Classic OR Revolver) to minimize RAM!
+        readonly property real autoSideWidth: theme.layoutMode === "revolver"
+            ? Math.min(460, Math.max(300, width * 0.43))
+            : Math.min(312, Math.max(246, width * 0.29))
+        readonly property real clampedSideWidth: {
+            var desired = theme.sidebarWidth >= 220 ? theme.sidebarWidth : autoSideWidth
+            return Math.min(Math.max(230, width - 340), Math.max(220, desired))
+        }
+
+        // Chat List Panel — anchored left or right per theme.sidebarSide; only instantiates active mode!
         Loader {
-            id: leftPaneLoader
-            anchors.left: parent.left
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
-            width: theme.layoutMode === "revolver"
-                ? Math.min(440, Math.max(290, parent.width * 0.42))
-                : Math.min(312, Math.max(246, parent.width * 0.29))
+            id: sidePaneLoader
+            x: win.isRightSidebar ? (workspace.width - width) : 0
+            y: 0
+            width: workspace.clampedSideWidth
+            height: workspace.height
+            opacity: status === Loader.Ready ? 1.0 : 0.0
             sourceComponent: theme.layoutMode === "revolver" ? revolverComp : classicComp
+            Behavior on opacity { enabled: theme.animationsEnabled; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+            Behavior on x { enabled: theme.animationsEnabled && !resizeHandle.dragging; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
         }
 
         Component {
@@ -132,19 +154,78 @@ ApplicationWindow {
             }
         }
 
-        // Right Chat View
+        // Main Chat View — mirrors automatically against sidePaneLoader
         ChatView {
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
-            anchors.right: parent.right
-            anchors.left: leftPaneLoader.right
-            anchors.leftMargin: theme.layoutMode === "revolver" ? 14 : 10
+            id: chatView
+            x: win.isRightSidebar ? 0 : (workspace.clampedSideWidth + win.gapWidth)
+            y: 0
+            width: Math.max(300, workspace.width - workspace.clampedSideWidth - win.gapWidth)
+            height: workspace.height
             onProfileRequested: (uid) => win.openProfileFor(uid)
             onSettingsRequested: win.settingsOpen = true
+            Behavior on x { enabled: theme.animationsEnabled && !resizeHandle.dragging; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+        }
+
+        // Draggable splitter handle between chat panel and ChatView
+        Item {
+            id: resizeHandle
+            property bool dragging: false
+            property real dragStartX: 0
+            property real dragStartWidth: 0
+            x: win.isRightSidebar
+                ? (workspace.width - workspace.clampedSideWidth - win.gapWidth)
+                : workspace.clampedSideWidth
+            y: 12
+            width: Math.max(8, win.gapWidth)
+            height: workspace.height - 24
+            z: 80
+
+            Rectangle {
+                anchors.centerIn: parent
+                width: (resizeMouse.containsMouse || resizeHandle.dragging) ? 3 : 2
+                height: (resizeMouse.containsMouse || resizeHandle.dragging) ? 72 : 36
+                radius: 2
+                color: (resizeMouse.containsMouse || resizeHandle.dragging)
+                    ? Qt.rgba(0.93, 0.93, 0.95, 0.65)
+                    : Qt.rgba(1, 1, 1, 0.16)
+                Behavior on height { enabled: theme.animationsEnabled; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                Behavior on color { enabled: theme.animationsEnabled; ColorAnimation { duration: 140; easing.type: Easing.OutCubic } }
+            }
+
+            MouseArea {
+                id: resizeMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.SizeHorCursor
+                onPressed: (mouse) => {
+                    resizeHandle.dragging = true
+                    resizeHandle.dragStartX = mapToItem(workspace, mouse.x, 0).x
+                    resizeHandle.dragStartWidth = workspace.clampedSideWidth
+                }
+                onPositionChanged: (mouse) => {
+                    if (!pressed) return
+                    var curX = mapToItem(workspace, mouse.x, 0).x
+                    var delta = curX - resizeHandle.dragStartX
+                    var nextW = win.isRightSidebar
+                        ? (resizeHandle.dragStartWidth - delta)
+                        : (resizeHandle.dragStartWidth + delta)
+                    var maxW = Math.max(240, workspace.width - 340)
+                    theme.sidebarWidth = Math.max(220, Math.min(Math.min(560, maxW), nextW))
+                }
+                onReleased: {
+                    resizeHandle.dragging = false
+                    theme.save()
+                }
+                onDoubleClicked: {
+                    theme.sidebarWidth = 0
+                    theme.save()
+                    tg.showToast("Ширина панели сброшена")
+                }
+            }
         }
     }
 
-    // 3. FLOATING GLASS PROFILE CARD (Reference 1 bottom mockup!)
+    // 3. FLOATING GLASS PROFILE CARD
     ProfileCardModal {
         open: win.profileOpen
         profileUser: win.profileData
@@ -166,12 +247,14 @@ ApplicationWindow {
     // 5. REAL TELEGRAM LOGIN / API SETUP OVERLAY
     LoginOverlay {}
 
-    // 6. Quiet toast notification
+    // 6. Quiet toast notification with smooth fade+rise
     Rectangle {
-        visible: tg.statusToast.length > 0
+        readonly property bool showing: tg.statusToast.length > 0
+        opacity: showing ? 1.0 : 0.0
+        visible: opacity > 0.01
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 20
+        anchors.bottomMargin: showing ? 20 : 12
         width: Math.min(parent.width - 32, toastTxt.implicitWidth + 24)
         height: 36
         radius: 8
@@ -179,6 +262,8 @@ ApplicationWindow {
         border.color: Qt.rgba(1, 1, 1, 0.10)
         border.width: 1
         z: 400
+        Behavior on opacity { enabled: theme.animationsEnabled; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+        Behavior on anchors.bottomMargin { enabled: theme.animationsEnabled; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
         Text {
             id: toastTxt
             anchors.centerIn: parent

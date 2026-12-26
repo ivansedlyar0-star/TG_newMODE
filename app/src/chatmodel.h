@@ -23,6 +23,9 @@ struct ChatItem {
     bool verified = false;
     bool isModUser = false;
     QString statusEmoji;
+    QString statusImageUrl;
+    QString avatarFramePreset;
+    QString avatarFrameUrl;
     QString avatarPath;
     QString avatarColor;
 };
@@ -64,6 +67,9 @@ public:
         VerifiedRole,
         IsModUserRole,
         StatusEmojiRole,
+        StatusImageUrlRole,
+        AvatarFramePresetRole,
+        AvatarFrameUrlRole,
         AvatarPathRole,
         AvatarColorRole,
         InitialsRole,
@@ -87,7 +93,7 @@ public:
     void setFolders(QVector<FolderItem> folders);
     void updateLastMessage(qint64 chatId, const QString& text, qint64 date, int msgId, bool outgoing, bool incrementUnread);
     void updateAvatar(qint64 peerId, const QString& path);
-    void markModUser(qint64 userId, const QString& statusEmoji);
+    void markModUser(qint64 userId, const QString& statusEmoji, const QString& statusImageUrl = "", const QString& framePreset = "", const QString& frameUrl = "");
     void clearUnread(qint64 chatId);
 
     Q_INVOKABLE QVariantMap getById(qint64 chatId) const;

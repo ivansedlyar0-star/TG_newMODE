@@ -56,6 +56,24 @@ void ThemeEngine::setRevolverSpacing(double v) {
     m_revolverSpacing = v;
     emit changed();
 }
+void ThemeEngine::setSidebarWidth(double v) {
+    v = (v <= 0.1) ? 0.0 : std::clamp(v, 220.0, 560.0);
+    if (qFuzzyCompare(m_sidebarWidth, v)) return;
+    m_sidebarWidth = v;
+    emit changed();
+}
+void ThemeEngine::setSidebarSide(const QString& v) {
+    QString n = (v == "right") ? "right" : "left";
+    if (m_sidebarSide == n) return;
+    m_sidebarSide = n;
+    emit changed();
+}
+void ThemeEngine::setRevolverOffsetX(double v) {
+    v = std::clamp(v, -64.0, 64.0);
+    if (qFuzzyCompare(m_revolverOffsetX, v)) return;
+    m_revolverOffsetX = v;
+    emit changed();
+}
 void ThemeEngine::setWallpaperUrl(const QString& v) {
     QString n = normalizeLocalUrl(v);
     if (m_wallpaperUrl == n) return;
@@ -298,6 +316,23 @@ void ThemeEngine::setMyNameColor(const QString& v) {
 void ThemeEngine::setMyStatusEmoji(const QString& v) {
     if (m_myStatusEmoji == v) return;
     m_myStatusEmoji = v;
+    emit profileCustomChanged();
+}
+void ThemeEngine::setMyStatusImageUrl(const QString& v) {
+    QString n = normalizeLocalUrl(v);
+    if (m_myStatusImageUrl == n) return;
+    m_myStatusImageUrl = n;
+    emit profileCustomChanged();
+}
+void ThemeEngine::setMyAvatarFramePreset(const QString& v) {
+    if (m_myAvatarFramePreset == v) return;
+    m_myAvatarFramePreset = v;
+    emit profileCustomChanged();
+}
+void ThemeEngine::setMyAvatarFrameUrl(const QString& v) {
+    QString n = normalizeLocalUrl(v);
+    if (m_myAvatarFrameUrl == n) return;
+    m_myAvatarFrameUrl = n;
     emit profileCustomChanged();
 }
 void ThemeEngine::setMyAvatarRingColor(const QString& v) {
@@ -551,6 +586,9 @@ QJsonObject ThemeEngine::themeToJson() const {
         {"revolverCardHeight", m_revolverCardHeight},
         {"revolverRadius", m_revolverRadius},
         {"revolverSpacing", m_revolverSpacing},
+        {"sidebarWidth", m_sidebarWidth},
+        {"sidebarSide", m_sidebarSide},
+        {"revolverOffsetX", m_revolverOffsetX},
         {"wallpaperUrl", m_wallpaperUrl},
         {"wallpaperKind", m_wallpaperKind},
         {"wallpaperDim", m_wallpaperDim},
@@ -596,6 +634,9 @@ QJsonObject ThemeEngine::themeToJson() const {
         {"myProfileBgBlur", m_myProfileBgBlur},
         {"myNameColor", m_myNameColor},
         {"myStatusEmoji", m_myStatusEmoji},
+        {"myStatusImageUrl", m_myStatusImageUrl},
+        {"myAvatarFramePreset", m_myAvatarFramePreset},
+        {"myAvatarFrameUrl", m_myAvatarFrameUrl},
         {"myAvatarRingColor", m_myAvatarRingColor},
         {"myAvatarRingStyle", m_myAvatarRingStyle},
         {"myBioText", m_myBioText},
@@ -629,6 +670,9 @@ void ThemeEngine::applyThemeJson(const QJsonObject& o, bool includeProfile, bool
     dbl("revolverCardHeight", m_revolverCardHeight);
     dbl("revolverRadius", m_revolverRadius);
     dbl("revolverSpacing", m_revolverSpacing);
+    dbl("sidebarWidth", m_sidebarWidth);
+    str("sidebarSide", m_sidebarSide);
+    dbl("revolverOffsetX", m_revolverOffsetX);
     str("wallpaperUrl", m_wallpaperUrl);
     str("wallpaperKind", m_wallpaperKind);
     dbl("wallpaperDim", m_wallpaperDim);
@@ -676,6 +720,9 @@ void ThemeEngine::applyThemeJson(const QJsonObject& o, bool includeProfile, bool
         dbl("myProfileBgBlur", m_myProfileBgBlur);
         str("myNameColor", m_myNameColor);
         str("myStatusEmoji", m_myStatusEmoji);
+        str("myStatusImageUrl", m_myStatusImageUrl);
+        str("myAvatarFramePreset", m_myAvatarFramePreset);
+        str("myAvatarFrameUrl", m_myAvatarFrameUrl);
         str("myAvatarRingColor", m_myAvatarRingColor);
         str("myAvatarRingStyle", m_myAvatarRingStyle);
         str("myBioText", m_myBioText);
@@ -776,6 +823,9 @@ QVariantMap ThemeEngine::myProfileCustomizationMap(qint64 tgUserId, const QStrin
         {"profile_bg_blur", m_myProfileBgBlur},
         {"name_color", m_myNameColor},
         {"status_emoji", m_myStatusEmoji},
+        {"status_image_url", m_myStatusImageUrl},
+        {"avatar_frame_preset", m_myAvatarFramePreset},
+        {"avatar_frame_url", m_myAvatarFrameUrl},
         {"avatar_ring_color", m_myAvatarRingColor},
         {"avatar_ring_style", m_myAvatarRingStyle},
         {"bio_text", m_myBioText},

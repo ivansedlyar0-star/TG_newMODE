@@ -65,6 +65,10 @@ public:
     Q_INVOKABLE void requestMedia(qint64 chatId, int msgId);
     Q_INVOKABLE void searchRemote(const QString& query);
     Q_INVOKABLE void updateBio(const QString& bio);
+    Q_INVOKABLE void copyText(const QString& text);
+    Q_INVOKABLE void sendAttachment(const QString& filePathOrUrl);
+    Q_INVOKABLE void pinMessage(int msgId, const QString& previewText);
+    Q_INVOKABLE QVariantMap lastOutgoingInfo() const;
 
     Q_INVOKABLE QString devicePubkey() const;
     Q_INVOKABLE QString signPayload(const QString& payloadUtf8) const;
